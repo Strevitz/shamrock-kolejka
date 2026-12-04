@@ -17,12 +17,13 @@
 
   <!-- ============ HUD ============ -->
   <div class="hud" id="hud">
-    <div class="hud-left">
-      <div class="plate plate-mission">
-        <div class="mission-tag">ZADANIE</div>
-        <div class="mission-text" id="mission">Wejdź do Shamrock i zagadaj do recepcji</div>
+    <div class="ticker" id="ticker"><span id="tickerText"></span></div>
+    <div class="hud-bar">
+      <div class="hud-mission">
+        <span class="mission-tag">ZADANIE</span>
+        <span class="mission-text" id="mission">Wejdź do Shamrock i weź numerek z lady</span>
       </div>
-      <div class="plate plate-bars">
+      <div class="hud-bars">
         <div class="bar-row">
           <span class="bar-label">CIERPLIWOŚĆ</span>
           <div class="bar"><div class="bar-fill" id="patienceFill"></div></div>
@@ -31,27 +32,22 @@
         <div class="bar-row bar-row-small">
           <span class="bar-label">GOTÓWKA</span>
           <span class="bar-num" id="cashNum">60 zł</span>
-          <span class="bar-label" style="margin-left:auto">NUMEREK</span>
+          <span class="bar-label">NUMEREK</span>
           <span class="bar-num" id="ticketNum">—</span>
         </div>
       </div>
-    </div>
-
-    <div class="hud-right">
       <div class="stars" id="stars" aria-label="Reputacja"></div>
       <div class="hud-buttons">
         <button class="icon-btn" id="muteBtn" aria-label="Dźwięk">♪</button>
         <button class="icon-btn" id="pauseBtn" aria-label="Pauza">II</button>
       </div>
     </div>
-
-    <div class="ticker" id="ticker"><span id="tickerText"></span></div>
   </div>
 
   <!-- ============ MINIGRA STRZYŻENIA ============ -->
   <div class="minigame" id="minigame" hidden>
     <div class="mg-head">
-      <span class="mg-name" id="mgName">MAREK</span>
+      <span class="mg-name" id="mgName">JAMAL</span>
       <span class="mg-line" id="mgLine">Boki na zero, tak?</span>
     </div>
     <div class="mg-track" id="mgTrack">
@@ -84,9 +80,10 @@
         </div>
         <div class="ctrl-card">
           <h3>ZASADY</h3>
-          <p>Artur za ladą wydaje numerek. Bez numerka nie ma fotela.</p>
+          <p>Numerek bierzesz z terminala na ladzie. Bez numerka nie ma fotela.</p>
           <p>Przeczekaj na kanapie — ale uważaj na hazardy.</p>
-          <p>Jamal i Andrzej wołają z foteli. Nie ruszaj głową.</p>
+          <p>Arthur, Tom Horn i Jamal wołają z foteli w lewej sali.</p>
+          <p>Na zapleczu czeka wściekły Andrzej. Lepiej nie wchodzić.</p>
         </div>
       </div>
       <button class="big-btn" id="startBtn">WCHODZĘ</button>

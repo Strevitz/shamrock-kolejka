@@ -45,40 +45,50 @@ canvas#game {
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  padding: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
 }
 
-.hud-left { display: flex; flex-direction: column; gap: 8px; max-width: min(560px, 70vw); }
+.hud-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(5, 9, 15, 0.97), rgba(5, 9, 15, 0.88));
+  border-top: 2px solid rgba(217, 173, 74, 0.55);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
 
-.plate {
-  background: rgba(8, 13, 22, 0.82);
-  border: 2px solid rgba(217, 173, 74, 0.5);
-  border-radius: 2px;
-  padding: 8px 10px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(6px);
+.hud-mission {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .mission-tag {
   font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.18em;
+  font-size: 10px;
+  letter-spacing: 0.2em;
   color: var(--gold);
 }
 
 .mission-text {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.25;
   font-weight: 600;
   color: #f4eddd;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.plate-bars { display: flex; flex-direction: column; gap: 6px; }
+.hud-bars { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 
 .bar-row { display: flex; align-items: center; gap: 8px; }
 .bar-label {
@@ -90,8 +100,8 @@ canvas#game {
 }
 .bar {
   position: relative;
-  width: 150px;
-  height: 12px;
+  width: 132px;
+  height: 11px;
   background: #0a1220;
   border: 2px solid rgba(159, 176, 196, 0.35);
   overflow: hidden;
@@ -109,15 +119,13 @@ canvas#game {
   font-variant-numeric: tabular-nums lining-nums;
   font-size: 13px;
   font-weight: 800;
-  min-width: 26px;
+  min-width: 24px;
   color: #fff;
 }
 .bar-row-small { gap: 8px; }
 .bar-row-small .bar-num { color: var(--gold-2); }
 
-.hud-right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
-
-.stars { display: flex; gap: 3px; }
+.stars { display: flex; gap: 3px; flex: 0 0 auto; }
 .stars i {
   display: block;
   width: 12px;
@@ -130,7 +138,7 @@ canvas#game {
 .stars i.on { opacity: 1; filter: drop-shadow(0 0 4px rgba(217, 173, 74, 0.7)); }
 .stars i.lost { background: #5c2b28; opacity: 1; }
 
-.hud-buttons { display: flex; gap: 6px; pointer-events: auto; }
+.hud-buttons { display: flex; gap: 6px; flex: 0 0 auto; }
 .icon-btn {
   width: 34px;
   height: 34px;
@@ -148,11 +156,11 @@ canvas#game {
 .ticker {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 86px;
   transform: translateX(-50%);
   max-width: min(760px, 92vw);
   padding: 7px 14px;
-  background: rgba(8, 13, 22, 0.88);
+  background: rgba(8, 13, 22, 0.9);
   border-left: 3px solid var(--gold);
   font-size: 13px;
   color: #e9e1cf;
@@ -169,7 +177,7 @@ canvas#game {
 .minigame {
   position: fixed;
   left: 50%;
-  bottom: 64px;
+  bottom: 120px;
   transform: translateX(-50%);
   width: min(560px, 92vw);
   z-index: 20;
@@ -420,16 +428,32 @@ canvas#game {
 }
 
 @media (max-width: 720px) {
-  .hud { padding: 8px; }
-  .hud-left { max-width: 66vw; }
-  .mission-text { font-size: 12px; }
-  .bar { width: 92px; }
+  .hud-bar { flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .hud-mission { order: 1; flex: 1 1 100%; }
+  .hud-bars { order: 2; }
+  .stars { order: 3; margin-left: auto; }
+  .hud-buttons { order: 4; }
+  .mission-text { font-size: 11px; }
+  .bar { width: 96px; }
   .title-grid { grid-template-columns: 1fr; }
   .screen { padding: 16px; align-items: flex-start; padding-top: 6vh; overflow-y: auto; }
-  .stick { bottom: 44px; width: 96px; height: 96px; }
-  .act-btn { bottom: 54px; width: 68px; height: 68px; }
-  .ticker { left: 8px; right: 8px; bottom: 8px; transform: none; max-width: none; font-size: 11px; padding: 6px 10px; }
-  .minigame { bottom: 160px; padding: 10px; }
+  .stick { bottom: 152px; width: 96px; height: 96px; }
+  .act-btn { bottom: 162px; width: 68px; height: 68px; }
+  .ticker { left: 8px; right: 8px; bottom: 108px; transform: none; max-width: none; font-size: 11px; padding: 6px 10px; white-space: normal; }
+  .minigame { bottom: 252px; padding: 10px; }
   .toast { top: 30%; }
   .mg-line { font-size: 12px; }
+}
+
+@media (max-height: 720px) {
+  .title-logo { height: 44px; margin-bottom: 6px; }
+  .game-title { font-size: clamp(44px, 10vw, 84px); margin: 2px 0 6px; }
+  .kicker { font-size: 10px; }
+  .title-sub { font-size: 13px; margin-bottom: 12px; }
+  .title-grid { gap: 8px; margin-bottom: 12px; }
+  .ctrl-card { padding: 8px 10px; }
+  .ctrl-card p { font-size: 11px; margin: 2px 0; }
+  .ctrl-card h3 { font-size: 10px; margin-bottom: 4px; }
+  .tiny-note { display: none; }
+  .screen { padding-top: 10px; }
 }
