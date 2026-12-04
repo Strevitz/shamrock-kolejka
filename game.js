@@ -974,11 +974,11 @@
     if (floor === 'check') {
       // czarno-kremowa szachownica recepcji
       const t = 46;
-      ctx.fillStyle = '#2b2823'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#221f1c'; ctx.fillRect(x, y, w, h);
       for (let ry = 0; ry * t < h; ry++) {
         for (let rx = 0; rx * t < w; rx++) {
           const light = (rx + ry) % 2;
-          ctx.fillStyle = light ? '#cdc4b2' : '#2f2c28';
+          ctx.fillStyle = light ? '#d9d5c8' : '#2a2826';
           ctx.fillRect(x + rx * t, y + ry * t, t, t);
           ctx.fillStyle = light ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.05)';
           ctx.fillRect(x + rx * t + 2, y + ry * t + 2, t - 4, 3);
@@ -993,14 +993,14 @@
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     } else if (floor === 'wood') {
       // ciemny dąb, deski biegnące wzdłuż sali
-      ctx.fillStyle = '#634b38'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#8f897e'; ctx.fillRect(x, y, w, h);
       let row = 0;
       for (let py = y; py < y + h; py += 26, row++) {
         for (let px = x - (row % 3) * 42; px < x + w; px += 152) {
-          const tone = ['#7b614b', '#6f5643', '#836a52', '#6a5240'][(row + Math.abs(px / 152 | 0)) % 4];
+          const tone = ['#a69f93', '#9c958a', '#b0a89b', '#948d82'][(row + Math.abs(px / 152 | 0)) % 4];
           ctx.fillStyle = tone; ctx.fillRect(px, py, 150, 24);
-          ctx.strokeStyle = 'rgba(10,7,4,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, 150, 24);
-          ctx.fillStyle = 'rgba(255,214,160,0.075)'; ctx.fillRect(px + 3, py + 3, 144, 2);
+          ctx.strokeStyle = 'rgba(74,68,60,0.55)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, 150, 24);
+          ctx.fillStyle = 'rgba(255,248,232,0.10)'; ctx.fillRect(px + 3, py + 3, 144, 2);
           ctx.fillStyle = 'rgba(255,214,160,0.02)'; ctx.fillRect(px + 8, py + 12, 120, 1);
         }
       }
@@ -1009,14 +1009,14 @@
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     } else if (floor === 'grey') {
       // szary mikrocement z fugami co 58 px
-      ctx.fillStyle = '#6b635a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#a8a094'; ctx.fillRect(x, y, w, h);
       for (let py = y; py < y + h; py += 58) {
         for (let px = x; px < x + w; px += 58) {
-          ctx.fillStyle = (((px / 58) | 0) + ((py / 58) | 0)) % 2 ? '#726a60' : '#665e55';
+          ctx.fillStyle = (((px / 58) | 0) + ((py / 58) | 0)) % 2 ? '#aca498' : '#a29a8e';
           ctx.fillRect(px + 1, py + 1, 56, 56);
         }
       }
-      ctx.strokeStyle = 'rgba(18,20,23,0.55)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(74,68,60,0.42)'; ctx.lineWidth = 1;
       for (let py = y; py < y + h; py += 58) { ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke(); }
       for (let px = x; px < x + w; px += 58) { ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke(); }
       const g = ctx.createLinearGradient(x, y, x + w, y + h);
@@ -1024,11 +1024,11 @@
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     } else {
       // jasne płytki w toalecie i socjalu
-      ctx.fillStyle = '#9b938a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#b4ab9d'; ctx.fillRect(x, y, w, h);
       const t = 26;
       for (let py = y; py < y + h; py += t) {
         for (let px = x; px < x + w; px += t) {
-          ctx.fillStyle = (((px / t) | 0) + ((py / t) | 0)) % 2 ? '#a89f95' : '#9d958b';
+          ctx.fillStyle = (((px / t) | 0) + ((py / t) | 0)) % 2 ? '#bab1a3' : '#aea595';
           ctx.fillRect(px + 1, py + 1, t - 2, t - 2);
         }
       }
@@ -1094,9 +1094,9 @@
     ctx.beginPath(); ctx.rect(w.x, w.y, w.w, w.h); ctx.clip();
     // ciepły tynk wenecki: taupe z delikatnym rysunkiem kielni
     const base = ctx.createLinearGradient(w.x, w.y, w.x + w.w * 0.4, w.y + w.h);
-    base.addColorStop(0, '#8f8677');
-    base.addColorStop(0.5, '#877e70');
-    base.addColorStop(1, '#7b7264');
+    base.addColorStop(0, '#b0aa9c');
+    base.addColorStop(0.5, '#a7a193');
+    base.addColorStop(1, '#9a9486');
     ctx.fillStyle = base; ctx.fillRect(w.x, w.y, w.w, w.h);
     let seed = 1;
     const rnd2 = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -1105,7 +1105,7 @@
       const py = w.y - 10 + rnd2() * (w.h + 20);
       const r = 6 + rnd2() * 22;
       const tone = rnd2();
-      ctx.fillStyle = tone > 0.6 ? 'rgba(160,150,132,0.10)' : tone > 0.3 ? 'rgba(108,100,88,0.10)' : 'rgba(196,188,172,0.06)';
+      ctx.fillStyle = tone > 0.6 ? 'rgba(206,200,186,0.10)' : tone > 0.3 ? 'rgba(128,120,106,0.09)' : 'rgba(226,220,208,0.07)';
       ctx.beginPath(); ctx.ellipse(px, py, r, r * (0.5 + rnd2() * 0.8), rnd2() * 3, 0, 7); ctx.fill();
     }
     // poziome smugi kielni
@@ -2351,9 +2351,9 @@
     x.fill('evenodd');
     // ciepłe, lekko przygaszone wnętrze
     const ig = x.createRadialGradient(bx0 + bw * 0.5, by0 + bh * 0.32, bh * 0.12, bx0 + bw * 0.5, by0 + bh * 0.52, bh * 0.95);
-    ig.addColorStop(0, 'rgba(255,176,96,0.06)');
-    ig.addColorStop(0.65, 'rgba(52,34,22,0.10)');
-    ig.addColorStop(1, 'rgba(10,10,12,0.24)');
+    ig.addColorStop(0, 'rgba(255,214,168,0.05)');
+    ig.addColorStop(0.65, 'rgba(44,40,36,0.06)');
+    ig.addColorStop(1, 'rgba(10,10,12,0.16)');
     x.fillStyle = ig;
     x.fillRect(bx0 - 2, by0 - 2, bw + 4, bh + 4);
     // ziarno
