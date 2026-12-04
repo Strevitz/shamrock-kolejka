@@ -967,74 +967,175 @@
     return { x: (x - cam.x) * cam.zoom + viewW / 2, y: (y - cam.y) * cam.zoom + viewH / 2 };
   }
 
+  // ---------- WARIANTY PODŁÓG (klawisz F) ----------
+  const FLOOR_PRESETS = [
+    { id: 'projekt',  name: 'Jak w projekcie: deski + szachownica' },
+    { id: 'oak',      name: 'Jasne deski dębowe' },
+    { id: 'walnut',   name: 'Ciemne deski orzechowe' },
+    { id: 'concrete', name: 'Szary beton gładki' },
+    { id: 'slabs',    name: 'Duże płyty betonowe' },
+    { id: 'checker',  name: 'Szachownica czarno-kremowa' },
+    { id: 'tiles',    name: 'Ciemne płytki 30 cm' },
+    { id: 'terrazzo', name: 'Lastryko z drobiną' },
+  ];
+  let FLOOR_PRESET = 0;
+  try {
+    const saved = parseInt(localStorage.getItem('shamrock.floor'), 10);
+    if (saved >= 0 && saved < FLOOR_PRESETS.length) FLOOR_PRESET = saved;
+  } catch (e) {}
+
+  function setFloorPreset(n) {
+    FLOOR_PRESET = ((n % FLOOR_PRESETS.length) + FLOOR_PRESETS.length) % FLOOR_PRESETS.length;
+    try { localStorage.setItem('shamrock.floor', String(FLOOR_PRESET)); } catch (e) {}
+    bgDirty = true;
+    if (typeof toast === 'function') toast('Podłoga: ' + FLOOR_PRESETS[FLOOR_PRESET].name);
+    return FLOOR_PRESETS[FLOOR_PRESET];
+  }
+  function nextFloorPreset() { return setFloorPreset(FLOOR_PRESET + 1); }
+
+  // deski: kierunek 'h' = wzdłuż sali, 'v' = w poprzek
+  function plankFloor(x, y, w, h, base, tones, seam, plankH, plankLen, dir, grain) {
+    ctx.fillStyle = base; ctx.fillRect(x, y, w, h);
+    const step = plankH, len = plankLen;
+    if (dir === 'h') {
+      let row = 0;
+      for (let py = y; py < y + h; py += step, row++) {
+        for (let px = x - (row % 3) * (len * 0.28); px < x + w; px += len) {
+          const k = (row + Math.abs(px / len | 0)) % tones.length;
+          ctx.fillStyle = tones[k];
+          ctx.fillRect(px, py, len - 1, step - 1);
+          ctx.strokeStyle = seam; ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, len - 1, step - 1);
+          if (grain) {
+            ctx.fillStyle = grain; ctx.fillRect(px + 3, py + 3, len - 8, 1.6);
+            ctx.fillStyle = 'rgba(0,0,0,0.10)';
+            ctx.fillRect(px + 6, py + step * 0.55, len - 16, 1);
+          }
+        }
+      }
+    } else {
+      let col = 0;
+      for (let px = x; px < x + w; px += step, col++) {
+        for (let py = y - (col % 3) * (len * 0.28); py < y + h; py += len) {
+          const k = (col + Math.abs(py / len | 0)) % tones.length;
+          ctx.fillStyle = tones[k];
+          ctx.fillRect(px, py, step - 1, len - 1);
+          ctx.strokeStyle = seam; ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, step - 1, len - 1);
+          if (grain) { ctx.fillStyle = grain; ctx.fillRect(px + 3, py + 3, 1.6, len - 8); }
+        }
+      }
+    }
+  }
+
+  function tileFloor(x, y, w, h, t, a, b, seam, jitter) {
+    ctx.fillStyle = a; ctx.fillRect(x, y, w, h);
+    for (let py = y; py < y + h; py += t) {
+      for (let px = x; px < x + w; px += t) {
+        const k = ((((px / t) | 0) + ((py / t) | 0)) % 2) ? b : a;
+        ctx.fillStyle = k;
+        ctx.fillRect(px + 0.5, py + 0.5, t - 1, t - 1);
+        if (jitter) {
+          ctx.fillStyle = 'rgba(255,255,255,' + jitter + ')';
+          ctx.fillRect(px + 2, py + 2, t - 5, 2);
+        }
+      }
+    }
+    if (seam) {
+      ctx.strokeStyle = seam; ctx.lineWidth = 1;
+      for (let py = y; py < y + h; py += t) { ctx.beginPath(); ctx.moveTo(x, py + 0.5); ctx.lineTo(x + w, py + 0.5); ctx.stroke(); }
+      for (let px = x; px < x + w; px += t) { ctx.beginPath(); ctx.moveTo(px + 0.5, y); ctx.lineTo(px + 0.5, y + h); ctx.stroke(); }
+    }
+  }
+
+  function concreteFloor(x, y, w, h, base, joints) {
+    ctx.fillStyle = base; ctx.fillRect(x, y, w, h);
+    // tlenkowe plamy i smugi mikrocementu
+    for (let i = 0; i < 26; i++) {
+      const cx = x + ((i * 137) % (w - 20)) + 10, cy = y + ((i * 89) % (h - 20)) + 10;
+      const g = ctx.createRadialGradient(cx, cy, 3, cx, cy, 40 + (i % 5) * 12);
+      g.addColorStop(0, i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 52 + (i % 5) * 12, 0, 7); ctx.fill();
+    }
+    if (joints) {
+      ctx.strokeStyle = 'rgba(58,54,48,0.55)'; ctx.lineWidth = 1.6;
+      for (let py = y; py < y + h; py += joints) { ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke(); }
+      for (let px = x; px < x + w; px += joints) { ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke(); }
+    }
+  }
+
   function floorPattern(room) {
     const { x, y, w, h, floor } = room;
+    const preset = FLOOR_PRESETS[FLOOR_PRESET].id;
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    if (floor === 'check') {
-      // czarno-kremowa szachownica recepcji
-      const t = 46;
-      ctx.fillStyle = '#221f1c'; ctx.fillRect(x, y, w, h);
-      for (let ry = 0; ry * t < h; ry++) {
-        for (let rx = 0; rx * t < w; rx++) {
-          const light = (rx + ry) % 2;
-          ctx.fillStyle = light ? '#d9d5c8' : '#2a2826';
-          ctx.fillRect(x + rx * t, y + ry * t, t, t);
-          ctx.fillStyle = light ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.05)';
-          ctx.fillRect(x + rx * t + 2, y + ry * t + 2, t - 4, 3);
-          ctx.fillStyle = 'rgba(0,0,0,0.12)';
-          ctx.fillRect(x + rx * t + 2, y + ry * t + t - 4, t - 4, 2);
-        }
-      }
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, 'rgba(8,12,18,0.5)');
-      g.addColorStop(0.3, 'rgba(8,12,18,0.10)');
-      g.addColorStop(1, 'rgba(8,12,18,0.4)');
+    if (preset === 'oak') {
+      plankFloor(x, y, w, h, '#b7a992', ['#c3b69f', '#b0a28b', '#bdaf98', '#a99b85'], 'rgba(96,86,70,0.45)', 24, 148, 'h', 'rgba(255,248,232,0.10)');
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.20)'); g.addColorStop(0.45, 'rgba(0,0,0,0.02)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    } else if (floor === 'wood') {
-      // ciemny dąb, deski biegnące wzdłuż sali
-      ctx.fillStyle = '#8f897e'; ctx.fillRect(x, y, w, h);
-      let row = 0;
-      for (let py = y; py < y + h; py += 26, row++) {
-        for (let px = x - (row % 3) * 42; px < x + w; px += 152) {
-          const tone = ['#a69f93', '#9c958a', '#b0a89b', '#948d82'][(row + Math.abs(px / 152 | 0)) % 4];
-          ctx.fillStyle = tone; ctx.fillRect(px, py, 150, 24);
-          ctx.strokeStyle = 'rgba(74,68,60,0.55)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, 150, 24);
-          ctx.fillStyle = 'rgba(255,248,232,0.10)'; ctx.fillRect(px + 3, py + 3, 144, 2);
-          ctx.fillStyle = 'rgba(255,214,160,0.02)'; ctx.fillRect(px + 8, py + 12, 120, 1);
-        }
-      }
-      const g = ctx.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, 'rgba(0,0,0,0.26)'); g.addColorStop(0.5, 'rgba(0,0,0,0.04)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+    } else if (preset === 'walnut') {
+      plankFloor(x, y, w, h, '#5d4736', ['#6b5240', '#523e2f', '#634b39', '#49372a'], 'rgba(24,18,12,0.6)', 26, 152, 'h', 'rgba(255,214,160,0.07)');
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.34)'); g.addColorStop(0.5, 'rgba(0,0,0,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    } else if (floor === 'grey') {
-      // szary mikrocement z fugami co 58 px
-      ctx.fillStyle = '#a8a094'; ctx.fillRect(x, y, w, h);
-      for (let py = y; py < y + h; py += 58) {
-        for (let px = x; px < x + w; px += 58) {
-          ctx.fillStyle = (((px / 58) | 0) + ((py / 58) | 0)) % 2 ? '#aca498' : '#a29a8e';
-          ctx.fillRect(px + 1, py + 1, 56, 56);
-        }
+    } else if (preset === 'concrete') {
+      concreteFloor(x, y, w, h, '#a09a90', 0);
+      let g = ctx.createLinearGradient(x, y, x + w, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.26)'); g.addColorStop(0.55, 'rgba(0,0,0,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0.2)');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    } else if (preset === 'slabs') {
+      concreteFloor(x, y, w, h, '#a8a299', 96);
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    } else if (preset === 'checker') {
+      tileFloor(x, y, w, h, 46, '#d9d5c8', '#2a2826', null, 0.10);
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(8,12,18,0.45)'); g.addColorStop(0.3, 'rgba(8,12,18,0.10)'); g.addColorStop(1, 'rgba(8,12,18,0.36)');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    } else if (preset === 'tiles') {
+      tileFloor(x, y, w, h, 30, '#3d3c39', '#46443f', 'rgba(20,18,16,0.7)', 0.05);
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.4)'); g.addColorStop(0.5, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.34)');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    } else if (preset === 'terrazzo') {
+      concreteFloor(x, y, w, h, '#b3aca0', 0);
+      for (let i = 0; i < 420; i++) {
+        const cx = x + ((i * 79) % (w - 6)) + 3, cy = y + ((i * 113) % (h - 6)) + 3;
+        const r = 0.8 + (i % 4) * 0.5;
+        ctx.fillStyle = ['rgba(60,54,46,0.5)', 'rgba(240,236,226,0.55)', 'rgba(140,120,96,0.45)'][i % 3];
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
       }
-      ctx.strokeStyle = 'rgba(74,68,60,0.42)'; ctx.lineWidth = 1;
-      for (let py = y; py < y + h; py += 58) { ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke(); }
-      for (let px = x; px < x + w; px += 58) { ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke(); }
-      const g = ctx.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.55, 'rgba(0,0,0,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.24)');
+      let g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0.14)');
       ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     } else {
-      // jasne płytki w toalecie i socjalu
-      ctx.fillStyle = '#b4ab9d'; ctx.fillRect(x, y, w, h);
-      const t = 26;
-      for (let py = y; py < y + h; py += t) {
-        for (let px = x; px < x + w; px += t) {
-          ctx.fillStyle = (((px / t) | 0) + ((py / t) | 0)) % 2 ? '#bab1a3' : '#aea595';
-          ctx.fillRect(px + 1, py + 1, t - 2, t - 2);
-        }
+      // 0: układ z projektu — każda sala inna
+      if (floor === 'check') {
+        tileFloor(x, y, w, h, 46, '#d9d5c8', '#2a2826', null, 0.10);
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(8,12,18,0.5)');
+        g.addColorStop(0.3, 'rgba(8,12,18,0.10)');
+        g.addColorStop(1, 'rgba(8,12,18,0.4)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      } else if (floor === 'wood') {
+        plankFloor(x, y, w, h, '#8f897e', ['#a69f93', '#9c958a', '#b0a89b', '#948d82'], 'rgba(74,68,60,0.55)', 26, 152, 'h', 'rgba(255,248,232,0.10)');
+        const g = ctx.createLinearGradient(x, y, x + w, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.26)'); g.addColorStop(0.5, 'rgba(0,0,0,0.04)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      } else if (floor === 'grey') {
+        tileFloor(x, y, w, h, 58, '#a8a094', '#a29a8e', 'rgba(74,68,60,0.42)', 0);
+        const g = ctx.createLinearGradient(x, y, x + w, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.55, 'rgba(0,0,0,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.24)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      } else {
+        tileFloor(x, y, w, h, 26, '#b4ab9d', '#aea595', null, 0);
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.4)'); g.addColorStop(1, 'rgba(0,0,0,0.12)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
       }
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, 'rgba(0,0,0,0.4)'); g.addColorStop(1, 'rgba(0,0,0,0.12)');
-      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
     }
     ctx.restore();
   }
@@ -2519,6 +2620,7 @@
     $('againBtn').addEventListener('click', () => { $('endScreen').hidden = true; startGame(); });
     $('resumeBtn').addEventListener('click', () => togglePause(false));
     $('pauseBtn').addEventListener('click', () => togglePause());
+    $('floorBtn').addEventListener('click', () => { if (S.phase === 'play') nextFloorPreset(); });
     $('muteBtn').addEventListener('click', () => {
       S.muted = !S.muted;
       $('muteBtn').classList.toggle('off', S.muted);
@@ -2527,6 +2629,7 @@
     });
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+      if (e.code === 'KeyF' && S.phase === 'play') nextFloorPreset();
     });
   }
 
@@ -2558,6 +2661,8 @@
 
     // hooki do testów
     window.__shamrock = {
+      floorPreset: () => ({ index: FLOOR_PRESET, name: FLOOR_PRESETS[FLOOR_PRESET].name }),
+      setFloorPreset,
       S, player, npcs, hazards: () => hazards,
       start: startGame,
       teleport: (x, y) => { player.x = x; player.y = y; },
