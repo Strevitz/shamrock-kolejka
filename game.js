@@ -14,13 +14,11 @@
     B:   { x: 536, y: 76, w: 288, h: 628, name: 'RECEPCJA', floor: 'check' },
     C:   { x: 840, y: 316, w: 344, h: 388, name: 'SALA PRAWA', floor: 'grey' },
     WC:  { x: 840, y: 76, w: 170, h: 224, name: 'TOALETA', floor: 'tile' },
-    SOC: { x: 1022, y: 76, w: 162, h: 224, name: 'SOCJAL', floor: 'tile' },
+    SOC: { x: 1022, y: 76, w: 162, h: 224, name: 'ZAPLECZE', floor: 'tile' },
   };
   const DOORS = [
     { x: 520, y: 346, w: 16, h: 92, axis: 'v' },   // A <-> B (środek lokalu)
     { x: 824, y: 466, w: 16, h: 92, axis: 'v' },   // B <-> C (środek lokalu)
-    { x: 890, y: 300, w: 60, h: 16, axis: 'h' },   // WC
-    { x: 1080, y: 300, w: 60, h: 16, axis: 'h' },  // socjal
     { x: 640, y: 704, w: 80, h: 16, axis: 'h', main: true },
   ];
 
@@ -34,9 +32,6 @@
     { x: 520, y: 438, w: 16, h: 266 },
     { x: 824, y: 76, w: 16, h: 390 },
     { x: 824, y: 558, w: 16, h: 146 },
-    { x: 840, y: 300, w: 50, h: 16 },
-    { x: 950, y: 300, w: 130, h: 16 },
-    { x: 1140, y: 300, w: 44, h: 16 },
     { x: 1010, y: 76, w: 12, h: 224 },
   ];
 
@@ -91,10 +86,13 @@
     { t: 'plant', x: 1148, y: 350, w: 26, h: 26, solid: true },
     { t: 'wallamp', x: 836, y: 366, w: 10, h: 14 },
     { t: 'wallamp', x: 836, y: 452, w: 10, h: 14 },
-    // ---- toaleta ----
+    // ---- toaleta za kurtyną ----
     { t: 'toilet', x: 856, y: 96, w: 46, h: 60, solid: true },
     { t: 'sink', x: 946, y: 84, w: 46, h: 26 },
     { t: 'hook', x: 1000, y: 150, w: 10, h: 24 },
+    { t: 'curtain', x: 844, y: 288, w: 106, h: 14 },
+    { t: 'curtain', x: 952, y: 288, w: 54, h: 14 },
+    { t: 'sign', x: 886, y: 308, w: 62, h: 15, text: 'TOALETA' },
     // ---- zaplecze / socjal: tu urzęduje wściekły Andrzej ----
     { t: 'lockers', x: 1032, y: 80, w: 76, h: 28, solid: true },
     { t: 'fridge', x: 1140, y: 80, w: 40, h: 58, solid: true },
@@ -1617,6 +1615,34 @@
     const { x, y, w, h } = f;
     const cx = x + w / 2, cy = y + h / 2;
     switch (f.t) {
+      case 'curtain': {
+        // ciężka tkanina w fałdach, mosiężna szyna nad wejściem
+        ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fillRect(x - 1, y + h - 1, w + 2, 3);
+        const cg = ctx.createLinearGradient(x, y, x, y + h);
+        cg.addColorStop(0, '#3f4a3f'); cg.addColorStop(0.5, '#55624f'); cg.addColorStop(1, '#333c33');
+        ctx.fillStyle = cg; ctx.fillRect(x, y, w, h);
+        for (let fx = 0; fx < w; fx += 9) {
+          ctx.fillStyle = 'rgba(0,0,0,0.26)';
+          ctx.fillRect(x + fx, y, 3, h);
+          ctx.fillStyle = 'rgba(255,255,255,0.06)';
+          ctx.fillRect(x + fx + 4, y, 2, h);
+        }
+        ctx.fillStyle = 'rgba(217,173,74,0.8)';
+        ctx.fillRect(x - 1, y - 3, w + 2, 3);
+        ctx.fillStyle = 'rgba(217,173,74,0.9)';
+        ctx.beginPath(); ctx.arc(x - 1, y - 2, 2, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + w + 1, y - 2, 2, 0, 7); ctx.fill();
+        break;
+      }
+      case 'sign': {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x + 2, y + 2, w, h);
+        ctx.fillStyle = 'rgba(18,22,18,0.9)'; roundRect(x, y, w, h, 3); ctx.fill();
+        ctx.strokeStyle = 'rgba(217,173,74,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+        ctx.fillStyle = 'rgba(230,236,226,0.8)';
+        ctx.font = '700 8px Archivo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(f.text || '', cx, cy + 0.5);
+        break;
+      }
       case 'mirror': {
         // mosiężna rama, tafla z odbiciem i rząd żarówek
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 4, y - 4, w + 10, h + 8);
