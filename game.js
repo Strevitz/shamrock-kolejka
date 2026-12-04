@@ -11,7 +11,7 @@
   const BUILD = { x: 240, y: 60, w: 960, h: 660 };
   const ROOMS = {
     A:   { x: 256, y: 76, w: 264, h: 628, name: 'STRZYŻENIE A', floor: 'wood' },
-    B:   { x: 536, y: 76, w: 288, h: 628, name: 'RECEPCJA', floor: 'tile' },
+    B:   { x: 536, y: 76, w: 288, h: 628, name: 'RECEPCJA', floor: 'check' },
     C:   { x: 840, y: 316, w: 344, h: 388, name: 'STRZYŻENIE B', floor: 'wood' },
     WC:  { x: 840, y: 76, w: 170, h: 224, name: 'TOALETA', floor: 'tile' },
     SOC: { x: 1022, y: 76, w: 162, h: 224, name: 'SOCJAL', floor: 'tile' },
@@ -42,27 +42,34 @@
 
   // meble: t = typ, solid = blokuje ruch
   const FURN = [
-    // ---- sala A ----
-    { t: 'mirror', x: 258, y: 120, w: 8, h: 360 },
-    { t: 'counter', x: 286, y: 92, w: 196, h: 50, solid: true },   // myjka
-    { t: 'sink', x: 306, y: 104, w: 52, h: 26 },
-    { t: 'sink', x: 386, y: 104, w: 52, h: 26 },
+    // ---- sala A (lewa): trzy fotele, lustra, myjnia ----
+    { t: 'mirror', x: 256, y: 214, w: 10, h: 400 },
+    { t: 'wallamp', x: 512, y: 190, w: 10, h: 14 },
+    { t: 'wallamp', x: 512, y: 372, w: 10, h: 14 },
+    { t: 'wallamp', x: 512, y: 556, w: 10, h: 14 },
+    { t: 'counter', x: 286, y: 90, w: 196, h: 52, solid: true },   // myjnia
+    { t: 'sink', x: 306, y: 102, w: 52, h: 28 },
+    { t: 'sink', x: 386, y: 102, w: 52, h: 28 },
+    { t: 'shelf', x: 262, y: 156, w: 18, h: 44 },
     { t: 'chair', x: 306, y: 266, w: 66, h: 58, solid: true, id: 'A1' },
     { t: 'chair', x: 306, y: 398, w: 66, h: 58, solid: true, id: 'A2' },
     { t: 'chair', x: 306, y: 530, w: 66, h: 58, solid: true, id: 'A3' },
     { t: 'trolley', x: 404, y: 300, w: 26, h: 22 },
     { t: 'trolley', x: 404, y: 432, w: 26, h: 22 },
     { t: 'trolley', x: 404, y: 564, w: 26, h: 22 },
-    { t: 'shelf', x: 262, y: 600, w: 20, h: 88 },
-    // ---- recepcja ----
+    { t: 'shelf', x: 480, y: 596, w: 20, h: 92 },
+    // ---- recepcja (środek) ----
     { t: 'shelf', x: 552, y: 82, w: 254, h: 24, solid: true },
     { t: 'desk', x: 560, y: 176, w: 250, h: 58, solid: true },
     { t: 'monitor', x: 636, y: 190, w: 34, h: 22 },
     { t: 'bench', x: 540, y: 330, w: 46, h: 176, solid: true },
     { t: 'plant', x: 782, y: 92, w: 26, h: 26, solid: true },
-    { t: 'mat', x: 646, y: 664, w: 68, h: 34 },
+    { t: 'rack', x: 786, y: 556, w: 10, h: 92, solid: true },
+    { t: 'stairs', x: 618, y: 596, w: 124, h: 108 },
     { t: 'poster', x: 700, y: 82, w: 60, h: 22 },
-    // ---- sala C ----
+    // ---- sala C (prawa): fotel, kanapa, zaplecze ----
+    { t: 'wallamp', x: 836, y: 372, w: 10, h: 14 },
+    { t: 'wallamp', x: 836, y: 560, w: 10, h: 14 },
     { t: 'chair', x: 892, y: 470, w: 66, h: 58, solid: true, id: 'C1' },
     { t: 'trolley', x: 962, y: 548, w: 26, h: 22 },
     { t: 'sofa', x: 1012, y: 470, w: 150, h: 64, solid: true },
@@ -73,7 +80,7 @@
     { t: 'toilet', x: 866, y: 150, w: 44, h: 56, solid: true },
     { t: 'sink', x: 952, y: 108, w: 46, h: 26 },
     { t: 'shelf', x: 846, y: 82, w: 20, h: 60 },
-    // ---- socjal ----
+    // ---- zaplecze / socjal ----
     { t: 'lockers', x: 1036, y: 82, w: 140, h: 24, solid: true },
     { t: 'table', x: 1054, y: 146, w: 112, h: 64, solid: true },
     { t: 'kettle', x: 1090, y: 156, w: 18, h: 16 },
@@ -167,30 +174,30 @@
 
   const npcs = [
     {
-      id: 'marta', name: 'MARTA', role: 'recepcja', x: 686, y: 146, r: 11, home: { x: 686, y: 146 },
-      skin: 0, coat: '#5a2a2a', hair: '#2a1f18', bubble: null, face: Math.PI / 2, sit: null,
+      id: 'artur', name: 'ARTUR', role: 'recepcja', x: 686, y: 146, r: 11, home: { x: 686, y: 146 },
+      skin: 0, coat: '#1b2a44', hair: '#1d1712', beard: true, bubble: null, face: Math.PI / 2, sit: null,
       lines: [
-        'Numer siedem. Proszę czekać, ale nie za długo.',
-        'Kanapa jest dla klientów. Pan też jest klientem, więc może pan.',
+        'Numer siedem. Zaraz ktoś pana zawoła. Może nie zaraz, ale ktoś.',
         'Kawa? Nie ma kawy. Jest woda z kranu i atmosfera.',
+        'Proszę nie siadać na ladzie. Lada pamięta.',
       ],
     },
     {
-      id: 'marek', name: 'MAREK', role: 'barber', x: 392, y: 212, r: 11, home: { x: 392, y: 212 },
-      skin: 1, coat: '#1f3a2c', hair: '#151210', bubble: null, face: Math.PI, sit: null,
+      id: 'jamal', name: 'JAMAL', role: 'barber', x: 392, y: 212, r: 11, home: { x: 392, y: 212 },
+      skin: 3, coat: '#111418', hair: '#141210', beard: true, apron: '#171b20', bubble: null, face: Math.PI / 2, sit: null,
       lines: [
-        'Boki na zero, góra na palcach. Zawsze mówię, że to klasyka.',
-        'Włosy to keratyna. Ale keratyna to my.',
-        'Ostatni raz ktoś chciał grzywkę w 2014. Do dziś o tym mówię.',
+        'Boki krótko, góra zostaje. Tak robimy i tak zostanie.',
+        'Ja tu robię fade, nie filozofię.',
+        'Głowa prosto. Prosto. Prosto.',
       ],
     },
     {
-      id: 'olek', name: 'OLEK', role: 'barber', x: 976, y: 500, r: 11, home: { x: 976, y: 500 },
-      skin: 0, coat: '#2c3d3d', hair: '#3b2c1e', bubble: null, face: Math.PI, sit: null,
+      id: 'andrzej', name: 'ANDRZEJ', role: 'barber', x: 976, y: 500, r: 11, home: { x: 976, y: 500 },
+      skin: 0, coat: '#2c3d3d', hair: '#a9a49a', glasses: true, apron: '#e8e4d8', bubble: null, face: Math.PI, sit: null,
       lines: [
-        '…',
-        'Mhm.',
-        'No.',
+        'Klasyka. Nożyczki, brzytwa, gorący ręcznik.',
+        'Za moich czasów nie było fade. Było krótko i dobrze.',
+        'Siadaj. Nie gadaj. Ja i tak słucham.',
       ],
     },
     {
@@ -267,23 +274,23 @@
   // ---------- 6. HISTORYJKI ----------
   const STORIES = [
     ['ZENEK', 'Proszę tak jak zawsze. Tak, wiem, że byłem w zeszłym tygodniu. Zawsze to samo, od 2019.'],
-    ['MARTA', 'Numer siedem? Numer siedem już był. Ale pan jest nowym numerem siedem.'],
-    ['MAREK', 'Włosy rosną średnio 1,25 cm miesięcznie. Pan przychodzi co 2 tygodnie. Matematyka nie kłamie.'],
+    ['ARTUR', 'Numer siedem? Numer siedem już był. Ale pan jest nowym numerem siedem.'],
+    ['JAMAL', 'Włosy rosną średnio 1,25 cm miesięcznie. Pan przychodzi co 2 tygodnie. Matematyka nie kłamie.'],
     ['KEVIN', 'Chcę tylko podciąć końcówki. IMaybe coś z tyłu. I trochę na górze. I może jednak fade.'],
     ['GRAŻYNA', 'Na trzecim piętrze znowu remont. A ten nowy z piątego… podobno mówi „dzień dobry” tylko w poniedziałki.'],
     ['WOJTEK', 'Wiesz, co ja bym zrobił z tym lokalem? Wiesz? Bo mam koncepcję. Koncepcja jest, gorzej z resztą.'],
     ['DZIECIAK', 'Mamo, a długo jeszcze? Mamo. Mamo. Mamo. MAMO.'],
     ['PIES', 'Pies nie gryzie. No dobrze, gryzie, ale tylko jak ktoś się boi.'],
     ['KAPELUSZ', 'Przyszedłem tylko zapytać o cenę. Siedzę tu od godziny.'],
-    ['OLEK', 'Mhm.'],
-    ['MAREK', 'Ostatni raz ktoś chciał grzywkę w 2014. Do dziś o tym mówię na szkoleniach.'],
+    ['ANDRZEJ', 'Mhm. Siadaj, będzie dobrze.'],
+    ['JAMAL', 'Ostatni raz ktoś chciał grzywkę w 2014. Do dziś o tym mówię na szkoleniach.'],
     ['GRAŻYNA', 'Ta kanapa to moja kanapa. Proszę nie siadać na środku. Środek jest mój.'],
-    ['MARTA', 'Kawa? Nie ma kawy. Jest woda z kranu i atmosfera.'],
+    ['ARTUR', 'Kawa? Nie ma kawy. Jest woda z kranu i atmosfera.'],
     ['ZENEK', 'Kiedyś spałem tu na kanapie. Było lepiej niż w domu, bo tu ktoś gada.'],
     ['KEVIN', 'Przyniosłem zdjęcie z internetu. To ja, tylko z lepszym światłem.'],
-    ['MAREK', 'Klient mówi „tylko trochę”. To znaczy „wszystko”. Zawsze.'],
+    ['JAMAL', 'Klient mówi „tylko trochę”. To znaczy „wszystko”. Zawsze.'],
     ['GRAŻYNA', 'Syn sąsiadki strzyże się u konkurencji. Ale go nie lubię, więc nie liczę.'],
-    ['MAREK', 'Maszyna się grzeje. To nie awaria, to charakter.'],
+    ['JAMAL', 'Maszyna się grzeje. To nie awaria, to charakter.'],
   ];
 
   const HAZARD_WORDS = ['KŁĘBEK!', 'PUSZKA!', 'GRZEBIEŃ!', 'DZIECIAK!', 'SUSZARKA!'];
@@ -472,24 +479,24 @@
         S.step = 'wait';
         sfx('bell');
         toast('NUMEREK 7', 'gold');
-        say('marta', pick(npcs[0].lines));
+        say('artur', pick(npcs[0].lines));
         setMission('Przeczekaj na kanapie — barber zawoła „siódemka”');
-        ticker('<b>MARTA:</b> Proszę czekać. Ale nie za długo, bo pan się zestarzeje.');
+        ticker('<b>ARTUR:</b> Proszę czekać. Ale nie za długo, bo pan się zestarzeje.');
         updateHUD();
       } else if (S.step === 'pay') {
         S.cash -= 60;
         S.step = 'leave';
         sfx('good');
         toast('ZAPŁACONE', 'good');
-        say('marta', 'Dziękuję. I proszę nie mówić, że było „tylko trochę”.');
+        say('artur', 'Dziękuję. I proszę nie mówić, że było „tylko trochę”.');
         setMission('Wyjdź z lokalu — drzwi na dole recepcji');
         updateHUD();
       } else if (S.step === 'wait' || S.step === 'called') {
-        say('marta', pick(npcs[0].lines));
+        say('artur', pick(npcs[0].lines));
       } else if (S.step === 'chair') {
-        say('marta', 'Pan siedzi na fotelu. Ja tu tylko pracuję.');
+        say('artur', 'Pan siedzi na fotelu. Ja tu tylko pracuję.');
       } else if (S.step === 'leave') {
-        say('marta', 'Do widzenia. Proszę wracać za dwa tygodnie, matematyka nie kłamie.');
+        say('artur', 'Do widzenia. Proszę wracać za dwa tygodnie, matematyka nie kłamie.');
       }
       return;
     }
@@ -499,7 +506,7 @@
         else { S.seated = true; toast('SIEDZISZ', 'good'); sfx('bell'); }
       } else if (S.step === 'street') {
         toast('NAJPIERW NUMEREK');
-        say('marta', 'Numer, proszę pana. Kanapa bez numerka to tylko mebel.');
+        say('artur', 'Numer, proszę pana. Kanapa bez numerka to tylko mebel.');
       } else {
         toast('NIE TERAZ');
       }
@@ -512,23 +519,23 @@
         startMinigame(zone.chair);
       } else if (S.step === 'called') {
         toast('TO NIE TWOJE KRZESŁO');
-        say('marek', 'Siódemka! Ten fotel jest zajęty przez klienta, który ma numer.');
+        say('jamal', 'Siódemka! Ten fotel jest zajęty przez klienta, który ma numer.');
       } else if (S.step === 'wait') {
         toast('NAJPIERW ZAWOŁAJĄ');
-        say('marek', 'Spokojnie. Najpierw numer, potem fotel. Taka kolejność.');
+        say('jamal', 'Spokojnie. Najpierw numer, potem fotel. Taka kolejność.');
       } else if (S.step === 'chair') {
         toast('JUŻ SIEDZISZ');
       } else {
-        say('olek', '…');
+        say('andrzej', 'Mhm. Siadaj, będzie dobrze.');
       }
       return;
     }
     if (zone.kind === 'door') {
       if (S.step === 'leave') { endGame('win'); }
-      else if (S.step === 'street') { say('marta', 'Proszę wejść. Numerki są w środku.'); }
+      else if (S.step === 'street') { say('artur', 'Proszę wejść. Numerki są w środku.'); }
       else {
         toast('JESZCZE NIE');
-        ticker('<b>MARTA:</b> Wychodzić bez fryzury? To byłoby odważne.');
+        ticker('<b>ARTUR:</b> Wychodzić bez fryzury? To byłoby odważne.');
       }
       return;
     }
@@ -560,7 +567,7 @@
     player.x = chair.x + chair.w / 2;
     player.y = chair.y + chair.h / 2 + 4;
     player.vx = player.vy = 0;
-    const barber = chair.id === 'C1' ? 'olek' : 'marek';
+    const barber = chair.id === 'C1' ? 'andrzej' : 'jamal';
     const lines = chair.id === 'C1'
       ? ['Boki krótko. Góra zostaje.', 'Bez gadania. Nożyczki słyszą wszystko.', 'Mhm.']
       : ['Boki na zero, góra na palcach. Tak?', 'Spokojnie, ja to robię od 12 lat.', 'Głowa prosto. Prosto. Prosto.'];
@@ -767,14 +774,14 @@
       if (callTimer > limit) {
         S.step = 'called';
         activeChair = Math.random() < 0.5 ? 'A1' : 'C1';
-        const barber = activeChair === 'C1' ? 'olek' : 'marek';
+        const barber = activeChair === 'C1' ? 'andrzej' : 'jamal';
         sfx('bell');
         toast('SIÓDEMKA!', 'gold');
         say(barber, activeChair === 'C1' ? 'Siódemka. Fotel po prawej.' : 'Siódemka! Fotel przy oknie.');
         setMission(`Idź do fotela ${activeChair === 'C1' ? 'w sali B (prawej)' : 'w sali A (lewej)'}`);
         if (S.patience <= 0) endGame('out');
       } else if (callTimer > limit - 4) {
-        if (!S.warned) { S.warned = true; ticker('<b>MAREK:</b> Siódemka, przygotuj się.'); }
+        if (!S.warned) { S.warned = true; ticker('<b>JAMAL:</b> Siódemka, przygotuj się.'); }
       }
     }
 
@@ -837,6 +844,7 @@
   }
 
   function updateCamera(dt) {
+    if (cam.forced) return;
     const { zoom } = camTarget();
     cam.zoom = lerp(cam.zoom, zoom, 1 - Math.pow(0.001, dt));
     const halfW = viewW / (2 * cam.zoom), halfH = viewH / (2 * cam.zoom);
@@ -855,6 +863,18 @@
 
   function floorPattern(room) {
     const { x, y, w, h, floor } = room;
+    if (floor === 'check') {
+      const t = 38;
+      for (let ry = 0; ry * t < h; ry++) {
+        for (let rx = 0; rx * t < w; rx++) {
+          ctx.fillStyle = (rx + ry) % 2 ? '#efe6d0' : '#1a2231';
+          ctx.fillRect(x + rx * t, y + ry * t, t, t);
+        }
+      }
+      ctx.fillStyle = 'rgba(10,14,22,0.34)'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(x, y, w, h);
+      return;
+    }
     if (floor === 'wood') {
       ctx.fillStyle = C.wood; ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = C.woodLine; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.5;
@@ -875,6 +895,37 @@
       }
       ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y, w, h);
     }
+  }
+
+  const IMG = {};
+  for (const [k, src] of [['green', 'assets/logo-green.png'], ['white', 'assets/logo-white.png'], ['mark', 'assets/mark.png']]) {
+    const im = new Image();
+    im.src = src;
+    IMG[k] = im;
+  }
+  function drawImg(key, x, y, w, h) {
+    const im = IMG[key];
+    if (!im || !im.complete || !im.naturalWidth) return false;
+    ctx.drawImage(im, x, y, w, h);
+    return true;
+  }
+
+  function drawWall(w) {
+    ctx.fillStyle = C.wall; ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(w.x, w.y, w.w, w.h); ctx.clip();
+    const bh = 8, bw = 22;
+    const rows = Math.ceil(w.h / bh) + 1, cols = Math.ceil(w.w / bw) + 1;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw / 2);
+      for (let c = -1; c <= cols; c++) {
+        ctx.fillStyle = ((r * 7 + c * 3) % 5 === 0) ? '#233450' : '#1a2740';
+        ctx.fillRect(w.x + c * bw + off + 1, w.y + r * bh + 1, bw - 2, bh - 2);
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(217,173,74,0.22)'; ctx.fillRect(w.x, w.y, w.w, 2);
+    ctx.fillStyle = C.wallEdge; ctx.fillRect(w.x, w.y + w.h - 2, w.w, 2);
   }
 
   function drawWorld() {
@@ -909,12 +960,13 @@
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(BUILD.x, BUILD.y + BUILD.h, BUILD.w, 14);
 
+    // znak wodny logo na posadzce recepcji
+    ctx.save(); ctx.globalAlpha = 0.11;
+    drawImg('mark', 646, 462, 120, 119);
+    ctx.restore();
+
     // ściany
-    for (const w of WALLS) {
-      ctx.fillStyle = C.wall; ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.fillStyle = C.wallTop; ctx.fillRect(w.x, w.y, w.w, 3);
-      ctx.fillStyle = C.wallEdge; ctx.fillRect(w.x, w.y + w.h - 3, w.w, 3);
-    }
+    for (const w of WALLS) drawWall(w);
     // drzwi (podłoga w przejściach + framugi)
     for (const d of DOORS) {
       ctx.fillStyle = C.woodDark; ctx.fillRect(d.x, d.y, d.w, d.h);
@@ -925,19 +977,28 @@
       }
     }
 
+    // witryny w elewacji
+    for (const [wx, wy, ww, wh] of [[286, 704, 190, 16], [800, 704, 200, 16]]) {
+      const g = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      g.addColorStop(0, 'rgba(150,200,230,0.5)'); g.addColorStop(0.5, 'rgba(90,140,175,0.32)'); g.addColorStop(1, 'rgba(28,46,66,0.6)');
+      ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh);
+      ctx.strokeStyle = 'rgba(217,173,74,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(wx + 1, wy + 1, ww - 2, wh - 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath(); ctx.moveTo(wx + 12, wy + wh); ctx.lineTo(wx + 44, wy); ctx.lineTo(wx + 66, wy); ctx.lineTo(wx + 34, wy + wh); ctx.fill();
+    }
+
     // meble
     for (const f of FURN) drawFurn(f);
 
-    // szyld na chodniku przed wejściem
+    // szyld przed wejściem
     ctx.save();
     ctx.fillStyle = 'rgba(240,220,160,0.10)';
-    ctx.beginPath(); ctx.ellipse(680, 744, 150, 34, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#0d1420'; ctx.fillRect(548, 728, 264, 30);
-    ctx.strokeStyle = C.trim; ctx.lineWidth = 2; ctx.strokeRect(548, 728, 264, 30);
-    ctx.fillStyle = C.trim; ctx.font = '700 15px Archivo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('SHAMROCK BARBER SHOP', 680, 744);
-    ctx.fillStyle = 'rgba(56,224,138,0.85)'; ctx.beginPath(); ctx.arc(566, 743, 4, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(794, 743, 4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(434, 748, 168, 30, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0b111b'; roundRect(300, 730, 268, 34, 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(217,173,74,0.8)'; ctx.lineWidth = 2; roundRect(300, 730, 268, 34, 2); ctx.stroke();
+    if (!drawImg('mark', 308, 735, 24, 24)) { ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(320, 747, 9, 0, 7); ctx.fill(); }
+    ctx.fillStyle = C.trim; ctx.font = '700 13px Archivo, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('SHAMROCK BARBER SHOP', 340, 748);
     ctx.restore();
   }
 
@@ -945,29 +1006,47 @@
     const { x, y, w, h } = f;
     switch (f.t) {
       case 'mirror': {
+        ctx.fillStyle = '#0e1826'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
         const g = ctx.createLinearGradient(x, y, x + w, y + h);
-        g.addColorStop(0, '#cfd8e4'); g.addColorStop(0.45, '#8fa2b8'); g.addColorStop(1, '#c8d3e0');
+        g.addColorStop(0, '#c9d6e4'); g.addColorStop(0.4, '#8ea6bd'); g.addColorStop(0.72, '#d3e2f0'); g.addColorStop(1, '#7d93a8');
         ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = '#0e1826'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        for (let i = 10; i < h - 10; i += 62) {
+          ctx.fillStyle = 'rgba(255,226,160,0.9)'; ctx.fillRect(x + 2, y + i, w - 4, 4);
+          ctx.fillStyle = 'rgba(255,226,160,0.14)'; ctx.fillRect(x - 1, y + i - 5, w + 2, 14);
+        }
         break;
       }
-      case 'counter':
-        ctx.fillStyle = '#2b3a4d'; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#39495e'; ctx.fillRect(x, y, w, 8);
+      case 'counter': {
+        const t = 13;
+        for (let ry = 0; ry * t < h; ry++) {
+          for (let rx = 0; rx * t < w; rx++) {
+            ctx.fillStyle = (rx + ry) % 2 ? '#8fc9b6' : '#a6d8c6';
+            ctx.fillRect(x + rx * t + 1, y + ry * t + 1, t - 2, t - 2);
+          }
+        }
         ctx.strokeStyle = '#0d1520'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, w, 3);
         break;
+      }
       case 'sink':
-        ctx.fillStyle = '#dfe6ee'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#8fa2b6'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2 - 4, h / 2 - 4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x + w / 2 + 1, y + h / 2 + 2, w / 2, h / 2, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#93a7bb'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2 - 5, h / 2 - 4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = C.chrome; ctx.fillRect(x + w / 2 - 2, y - 3, 4, 8);
         break;
       case 'chair': {
-        // fotel barberski z góry: siedzisko + oparcie + podnóżek
-        ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x + w / 2 + 3, y + h / 2 + 6, w * 0.55, h * 0.5, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = C.leather; roundRect(x + 6, y + 4, w - 12, h - 12, 8); ctx.fill();
-        ctx.fillStyle = C.leatherHi; roundRect(x + 11, y + 9, w - 22, h - 22, 6); ctx.fill();
-        ctx.fillStyle = '#2f333c'; roundRect(x + w - 10, y + 8, 16, h - 16, 6); ctx.fill();  // oparcie
-        ctx.fillStyle = C.chrome; ctx.beginPath(); ctx.arc(x + 8, y + h / 2, 6, 0, 7); ctx.fill();
-        ctx.fillStyle = '#0e1014'; ctx.beginPath(); ctx.arc(x + 8, y + h / 2, 3, 0, 7); ctx.fill();
+        // fotel barberski: chromowana podstawa, skórzane siedzisko, oparcie od strony barbera
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(x + w / 2 + 2, y + h / 2 + 5, w * 0.52, h * 0.46, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#23262c'; roundRect(x + 6, y + 8, w - 18, h - 18, 10); ctx.fill();
+        ctx.fillStyle = C.chrome; ctx.beginPath(); ctx.arc(x + 26, y + h - 6, 5, 0, 7); ctx.fill();
+        ctx.fillStyle = '#0e1014'; ctx.beginPath(); ctx.arc(x + 26, y + h - 6, 2.2, 0, 7); ctx.fill();
+        ctx.fillStyle = C.leather; roundRect(x + 6, y + 4, w - 22, h - 16, 9); ctx.fill();
+        ctx.fillStyle = C.leatherHi; roundRect(x + 11, y + 9, w - 32, h - 26, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(217,173,74,0.3)'; ctx.lineWidth = 1;
+        roundRect(x + 14, y + 12, w - 38, h - 32, 6); ctx.stroke();
+        ctx.fillStyle = '#31353d'; roundRect(x + w - 16, y + 4, 14, h - 16, 5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x + w - 14, y + 7, 4, h - 22);
         break;
       }
       case 'trolley':
@@ -984,12 +1063,21 @@
           ctx.fillRect(x + i, y + 5, 8, h - 10);
         }
         break;
-      case 'desk':
-        ctx.fillStyle = '#2b2119'; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#3c2f22'; ctx.fillRect(x, y, w, 10);
-        ctx.strokeStyle = '#120d09'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
-        ctx.fillStyle = 'rgba(217,173,74,0.5)'; ctx.fillRect(x + 8, y + h - 6, w - 16, 3);
+      case 'desk': {
+        ctx.fillStyle = '#221a13'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#33271c'; ctx.fillRect(x, y, w, 12);
+        ctx.strokeStyle = '#0d0906'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(217,173,74,0.45)'; ctx.fillRect(x + 8, y + h - 6, w - 16, 3);
+        // panel z logo na froncie lady
+        ctx.fillStyle = '#0c141d'; ctx.fillRect(x + 74, y + 22, 102, 28);
+        if (!drawImg('mark', x + 78, y + 25, 22, 22)) {
+          ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(x + 89, y + 36, 8, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = C.trim; ctx.font = '700 11px Archivo, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('SHAMROCK', x + 104, y + 37);
         break;
+      }
       case 'monitor':
         ctx.fillStyle = '#101820'; ctx.fillRect(x, y, w, h);
         ctx.fillStyle = '#2f6d55'; ctx.fillRect(x + 3, y + 3, w - 6, h - 10);
@@ -1063,6 +1151,41 @@
         ctx.fillStyle = 'rgba(240,230,200,0.85)'; ctx.fillRect(x + 6, y + 12, 8, 12); ctx.fillRect(x + 6, y + h - 24, 8, 12);
         break;
       }
+      case 'stairs': {
+        ctx.fillStyle = '#121a26'; ctx.fillRect(x - 5, y - 2, 6, h + 4); ctx.fillRect(x + w - 1, y - 2, 6, h + 4);
+        const steps = 7, sh = h / steps;
+        for (let i = 0; i < steps; i++) {
+          const sy = y + i * sh;
+          ctx.fillStyle = i % 2 ? '#28323f' : '#313d4d';
+          ctx.fillRect(x, sy, w, sh - 2);
+          ctx.fillStyle = 'rgba(217,173,74,0.32)'; ctx.fillRect(x, sy, w, 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x, sy + sh - 3, w, 2);
+        }
+        ctx.strokeStyle = 'rgba(217,173,74,0.45)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        // poręcze
+        ctx.fillStyle = 'rgba(217,173,74,0.5)';
+        ctx.fillRect(x - 5, y - 2, 6, 4); ctx.fillRect(x + w - 1, y - 2, 6, 4);
+        break;
+      }
+      case 'rack': {
+        ctx.fillStyle = '#232a35'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = C.chrome; ctx.fillRect(x + 2, y, 3, h);
+        for (let i = 10; i < h - 8; i += 24) {
+          ctx.fillStyle = 'rgba(205,215,230,0.55)';
+          ctx.beginPath(); ctx.arc(x + 8, y + i, 4, Math.PI * 0.15, Math.PI * 1.05); ctx.stroke();
+          ctx.fillStyle = ['#2b3a57', '#3a2a34', '#33402f'][(i / 24 | 0) % 3];
+          ctx.fillRect(x + 5, y + i + 1, 9, 13);
+        }
+        break;
+      }
+      case 'wallamp': {
+        const g = ctx.createRadialGradient(x + 5, y + 7, 2, x + 5, y + 7, 48);
+        g.addColorStop(0, 'rgba(255,214,140,0.22)'); g.addColorStop(1, 'rgba(255,214,140,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + 5, y + 7, 48, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2a2f38'; ctx.fillRect(x, y, 10, 14);
+        ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(x + 5, y + 7, 3.2, 0, 7); ctx.fill();
+        break;
+      }
       case 'hydrant2': break;
     }
   }
@@ -1094,9 +1217,13 @@
     roundRect(-7 * s, -6 * s, 14 * s, 12 * s, 4 * s); ctx.fill();
     // fartuch barbera
     if (e.role === 'barber') {
-      ctx.fillStyle = 'rgba(240,240,235,0.85)';
+      ctx.fillStyle = e.apron || 'rgba(240,240,235,0.85)';
       roundRect(-5 * s, -5 * s, 10 * s, 11 * s, 2 * s); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-1 * s, -5 * s, 2 * s, 11 * s);
+      ctx.fillStyle = 'rgba(217,173,74,0.9)'; ctx.fillRect(-2.5 * s, -3.5 * s, 5 * s, 1.6 * s);
+    }
+    if (e.role === 'recepcja') {
+      ctx.fillStyle = 'rgba(217,173,74,0.9)'; ctx.fillRect(-2.4 * s, -3.4 * s, 4.8 * s, 1.6 * s);
     }
     // ramiona
     ctx.fillStyle = e.coat || '#2b3646';
@@ -1110,6 +1237,16 @@
     ctx.fillStyle = e.hat ? '#1d1a17' : (e.hair || '#241c15');
     ctx.beginPath(); ctx.arc(0, -13 * s, 5.2 * s, Math.PI, 0); ctx.fill();
     if (e.hat) { ctx.fillRect(-7 * s, -16 * s, 14 * s, 2.4 * s); }
+    if (e.beard) {
+      ctx.fillStyle = e.hair || '#241c15';
+      ctx.beginPath(); ctx.arc(0, -9.2 * s, 4.5 * s, 0.2, Math.PI - 0.2); ctx.fill();
+    }
+    if (e.glasses) {
+      ctx.strokeStyle = 'rgba(226,236,246,0.9)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-4.4 * s, -11.6 * s); ctx.lineTo(4.4 * s, -11.6 * s); ctx.stroke();
+      ctx.fillStyle = 'rgba(226,236,246,0.85)';
+      ctx.fillRect(-3.6 * s, -12.4 * s, 2.2 * s, 1.6 * s); ctx.fillRect(1.4 * s, -12.4 * s, 2.2 * s, 1.6 * s);
+    }
     if (e.role === 'barber') {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath(); ctx.arc(0, -13.5 * s, 2 * s, 0, 7); ctx.fill();
@@ -1385,6 +1522,8 @@
       activeChair: () => activeChair,
       chairPoint: (id) => { const f = FURN.find((f) => f.t === 'chair' && f.id === id); return f ? { x: f.x + f.w + 22, y: f.y + f.h / 2 + 14 } : null; },
       forceEnd: endGame,
+      view: (zoom, x, y) => { cam.forced = true; cam.zoom = zoom; cam.x = x; cam.y = y; },
+      follow: () => { cam.forced = false; },
     };
   }
 
