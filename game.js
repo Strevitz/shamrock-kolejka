@@ -140,7 +140,8 @@
 
   // ---------- 3. STAN ----------
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d');
+  const mainCtx = ctx;
   const $ = (id) => document.getElementById(id);
 
   let viewW = 0, viewH = 0, dpr = 1;
@@ -331,6 +332,8 @@
   // ---------- 7. OBIEKTY GRY ----------
   let hazards = [];
   let particles = [];
+  let motes = [];
+  let steamT = 0, dustT = 0;
   let bubbles = [];
   let shake = 0;
   let lastT = 0, acc = 0;
@@ -342,7 +345,7 @@
   let minigame = null;
 
   function resetWorld() {
-    hazards = []; particles = []; bubbles = [];
+    hazards = []; particles = []; bubbles = []; motes = [];
     hazardTimer = 4.5; storyTimer = 6; callTimer = 0;
     seatTarget = null; activeChair = null; minigame = null;
     player.x = 680; player.y = 790; player.face = -Math.PI / 2;
@@ -713,6 +716,7 @@
   function update(dt) {
     if (S.phase !== 'play' && S.phase !== 'chair') return;
     S.time += dt;
+    for (const n of npcs) { n._px = n.x; n._py = n.y; }
 
     // ruch gracza
     let ix = 0, iy = 0;
@@ -866,12 +870,34 @@
       else if (S.step !== 'street') endGame('left');
     }
 
+    // światła i atmosfera
+    drawLights();
+    drawBarberPoles();
+    drawTraffic();
+
     // cząstki
     for (const p of particles) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 220 * dt; p.life -= dt;
     }
     particles = particles.filter((p) => p.life > 0);
 
+    // para z czajnika na zapleczu i kurz w świetle lamp
+    steamT -= dt;
+    if (steamT <= 0) {
+      steamT = 0.3;
+      motes.push({ x: 1084 + rnd(-3, 3), y: 168, vx: rnd(-7, 7), vy: rnd(-28, -15), life: 1.7, max: 1.7, r: 3.4, c: 'rgba(224,232,238,0.42)' });
+    }
+    dustT -= dt;
+    if (dustT <= 0) {
+      dustT = 0.45;
+      motes.push({ x: rnd(272, 500), y: rnd(140, 600), vx: rnd(-5, 5), vy: rnd(-9, -2), life: 4.2, max: 4.2, r: 1.7, c: 'rgba(255,228,182,0.36)' });
+      motes.push({ x: rnd(560, 800), y: rnd(140, 640), vx: rnd(-5, 5), vy: rnd(-9, -2), life: 4.2, max: 4.2, r: 1.5, c: 'rgba(255,226,180,0.30)' });
+    }
+    for (const m of motes) { m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt; }
+    motes = motes.filter((m) => m.life > 0);
+
+    for (const n of npcs) n.walk = (n.walk || 0) + Math.hypot(n.x - (n._px ?? n.x), n.y - (n._py ?? n.y)) * 1.05;
+    updateTraffic(dt);
     if (shake > 0) shake = Math.max(0, shake - dt * 40);
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('show'); }
     if (tickerTimer > 0) { tickerTimer -= dt; if (tickerTimer <= 0) $('ticker').classList.remove('show'); }
@@ -896,6 +922,7 @@
 
   // ---------- 14. RYSOWANIE ----------
   function resize() {
+    postCanvas = null; postKey = '';
     const r = canvas.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     viewW = r.width; viewH = r.height;
@@ -1034,10 +1061,28 @@
   }
 
   const IMG = {};
+  let bgCanvas = null, bgCtx = null, bgDirty = true;
   for (const [k, src] of [['green', 'assets/logo-green.png'], ['white', 'assets/logo-white.png'], ['mark', 'assets/mark.png']]) {
     const im = new Image();
+    im.onload = () => { bgDirty = true; };
     im.src = src;
     IMG[k] = im;
+  }
+  // statyczny świat pieczony raz do bufora — detale nie kosztują klatek
+  function bakeWorld() {
+    if (!bgCanvas) {
+      bgCanvas = document.createElement('canvas');
+      bgCanvas.width = W;
+      bgCanvas.height = H;
+      bgCtx = bgCanvas.getContext('2d');
+    }
+    const prev = ctx;
+    ctx = bgCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawWorld();
+    ctx = prev;
+    bgDirty = false;
   }
   function drawImg(key, x, y, w, h) {
     const im = IMG[key];
@@ -1108,6 +1153,8 @@
       ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x + 6, 1022, 44, 24);
     }
 
+    drawStreetDetail();
+
     // ---------- budynek ----------
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(BUILD.x - 8, BUILD.y - 6, BUILD.w + 16, BUILD.h + 30);
@@ -1121,6 +1168,7 @@
       lightPool(lx, ly, 96, 0.10);
     }
     for (const r of Object.values(ROOMS)) roomShadow(r);
+    drawFloorDetail();
 
     for (const w of WALLS) drawWall(w);
 
@@ -1137,6 +1185,8 @@
 
     drawShopfront();
     for (const f of FURN) drawFurn(f);
+    drawWallDetail();
+    drawCounterDetail();
     drawSign();
   }
 
@@ -1180,6 +1230,368 @@
     ctx.fillStyle = 'rgba(255,214,150,0.10)';
     ctx.fillRect(600, 746, 160, 4);
     ctx.restore();
+  }
+
+
+  // ---------- DETALE: ULTCA ----------
+  function drawStreetDetail() {
+    // łaty i pęknięcia asfaltu
+    ctx.save();
+    for (let i = 0; i < 26; i++) {
+      const x = 40 + (i * 137) % (W - 80), y = 838 + ((i * 71) % 128);
+      ctx.fillStyle = 'rgba(12,15,19,0.5)';
+      ctx.beginPath(); ctx.ellipse(x, y, 16 + (i % 4) * 9, 7 + (i % 3) * 4, i * 0.4, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(10,12,15,0.55)'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 9; i++) {
+      const x = 90 + i * 163;
+      ctx.beginPath();
+      ctx.moveTo(x, 828 + (i % 3) * 8);
+      ctx.lineTo(x + 22, 870 + (i % 4) * 12);
+      ctx.lineTo(x + 8, 930 + (i % 5) * 9);
+      ctx.stroke();
+    }
+    // kałuże z odbiciem neonu
+    for (const [px, py, rx, ry] of [[300, 900, 66, 22], [880, 946, 78, 24], [1180, 878, 54, 18], [520, 872, 40, 14]]) {
+      const g = ctx.createRadialGradient(px, py, 2, px, py, rx);
+      g.addColorStop(0, 'rgba(58,74,96,0.55)');
+      g.addColorStop(0.6, 'rgba(28,36,48,0.45)');
+      g.addColorStop(1, 'rgba(18,22,30,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(56,224,138,0.10)';
+      ctx.beginPath(); ctx.ellipse(px - rx * 0.2, py - ry * 0.3, rx * 0.4, ry * 0.28, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,196,120,0.08)';
+      ctx.beginPath(); ctx.ellipse(px + rx * 0.3, py + ry * 0.2, rx * 0.28, ry * 0.22, 0, 0, 7); ctx.fill();
+    }
+    // kratka ściekowa i studzienki
+    ctx.fillStyle = '#2a2f36'; ctx.fillRect(566, 940, 30, 16);
+    ctx.fillStyle = '#0d1013';
+    for (let i = 0; i < 6; i++) ctx.fillRect(568 + i * 5, 942, 2, 12);
+    for (const [mx, my] of [[420, 862], [1020, 918]]) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(mx + 1, my + 2, 15, 0, 7); ctx.fill();
+      ctx.fillStyle = '#31363d'; ctx.beginPath(); ctx.arc(mx, my, 14, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(mx, my, 9, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx, my, 4, 0, 7); ctx.stroke();
+    }
+    // krawężnik
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(0, 824, W, 2);
+    // płyty chodnika
+    ctx.strokeStyle = 'rgba(10,13,17,0.55)'; ctx.lineWidth = 1.6;
+    for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 716); ctx.lineTo(x, 828); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, 772); ctx.lineTo(W, 772); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let x = 0; x < W; x += 64) ctx.fillRect(x + 1, 716, 62, 1);
+    // niedopałki, liście, guma
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 197) % W, y = 720 + ((i * 43) % 100);
+      ctx.fillStyle = i % 3 ? 'rgba(180,170,150,0.22)' : 'rgba(90,110,70,0.28)';
+      ctx.fillRect(x, y, 2 + (i % 2), 1.4);
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = 60 + (i * 231) % (W - 120), y = 726 + ((i * 37) % 90);
+      ctx.fillStyle = 'rgba(10,10,12,0.5)';
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill();
+    }
+    // kosz na śmieci przy wejściu juz jest; worki i paleta
+    for (const [bx, by] of [[470, 744], [486, 750], [478, 760]]) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(bx + 2, by + 5, 13, 8, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1f2429'; ctx.beginPath(); ctx.ellipse(bx, by, 12, 8, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.ellipse(bx - 3, by - 2, 5, 3, 0, 0, 7); ctx.fill();
+    }
+    // paleta drewniana
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(302, 742, 54, 22);
+    ctx.fillStyle = '#3c2f22'; ctx.fillRect(302, 740, 54, 20);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(304 + i * 10, 742, 3, 16);
+    // słupek i znak parkowania
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(1149, 736, 3, 26);
+    ctx.fillStyle = '#2b3038'; ctx.fillRect(1148, 734, 5, 26);
+    ctx.fillStyle = '#1c4a80'; ctx.fillRect(1138, 728, 24, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(1144, 732, 12, 8);
+    // słup latarni z betonową podstawą
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(556, 762, 13, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2a2f36'; ctx.beginPath(); ctx.ellipse(556, 758, 12, 6, 0, 0, 7); ctx.fill();
+    // witryny sąsiadów: ciemne z podświetlonymi oknami
+    ctx.fillStyle = '#12161c'; ctx.fillRect(0, 1012, 246, 48); ctx.fillRect(1214, 1012, W - 1214, 48);
+    for (let x = 12; x < 240; x += 46) {
+      ctx.fillStyle = 'rgba(240,200,120,0.18)'; ctx.fillRect(x, 1020, 34, 30);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x + 4, 1024, 26, 22);
+    }
+    for (let x = 1226; x < W - 20; x += 46) {
+      ctx.fillStyle = 'rgba(240,200,120,0.16)'; ctx.fillRect(x, 1020, 34, 30);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x + 4, 1024, 26, 22);
+    }
+    ctx.restore();
+  }
+
+  // ---------- DETALE: PODŁOGI ----------
+  function drawFloorDetail() {
+    const A = ROOMS.A, B = ROOMS.B, Cc = ROOMS.C;
+    // sala strzyżeń: ślady, włosy, zużycie przy fotelach
+    ctx.save();
+    ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
+    for (let i = 0; i < 90; i++) {
+      const x = A.x + 24 + (i * 53) % (A.w - 48), y = A.y + 40 + (i * 97) % (A.h - 80);
+      ctx.strokeStyle = i % 3 ? 'rgba(226,214,190,0.12)' : 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3 + (i % 4), y + 1); ctx.stroke();
+    }
+    for (const cy of [279, 421, 563]) {
+      const g = ctx.createRadialGradient(340, cy, 6, 340, cy, 78);
+      g.addColorStop(0, 'rgba(255,214,150,0.10)');
+      g.addColorStop(1, 'rgba(255,214,150,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(340, cy, 78, 0, 7); ctx.fill();
+    }
+    // plama przy myjni
+    const wg = ctx.createRadialGradient(404, 150, 4, 404, 150, 52);
+    wg.addColorStop(0, 'rgba(20,40,36,0.4)');
+    wg.addColorStop(1, 'rgba(20,40,36,0)');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(404, 150, 52, 0, 7); ctx.fill();
+    ctx.restore();
+
+    // recepcja: przetarcia na szachownicy
+    ctx.save();
+    ctx.beginPath(); ctx.rect(B.x, B.y, B.w, B.h); ctx.clip();
+    for (let i = 0; i < 46; i++) {
+      const x = B.x + 20 + (i * 61) % (B.w - 40), y = B.y + 30 + (i * 83) % (B.h - 60);
+      ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      ctx.beginPath(); ctx.ellipse(x, y, 6 + (i % 5) * 3, 3 + (i % 3) * 2, i, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+
+    // prawa sala: cień kanapy i dywanu
+    ctx.save();
+    ctx.beginPath(); ctx.rect(Cc.x, Cc.y, Cc.w, Cc.h); ctx.clip();
+    for (let i = 0; i < 30; i++) {
+      const x = Cc.x + 24 + (i * 71) % (Cc.w - 48), y = Cc.y + 24 + (i * 47) % (Cc.h - 48);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath(); ctx.ellipse(x, y, 7, 4, i * 0.6, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- DETALE: ŚCIANY ----------
+  function drawWallDetail() {
+    // listwy przypodłogowe i gniazda
+    ctx.fillStyle = 'rgba(217,173,74,0.20)';
+    ctx.fillRect(272, 76, 2, 628); ctx.fillRect(536, 76, 2, 628); ctx.fillRect(840, 316, 2, 388);
+    // zegar w recepcji
+    const cx = 796, cy = 250;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(cx + 1, cy + 2, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0d1015'; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(217,173,74,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,235,220,0.9)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 5, cy - 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 6, cy + 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(217,173,74,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, 1.6, 0, 7); ctx.fill();
+    // gniazdka i włączniki
+    for (const [gx, gy] of [[500, 210], [500, 480], [830, 420], [1010, 200]]) {
+      ctx.fillStyle = 'rgba(220,214,200,0.35)'; ctx.fillRect(gx, gy, 7, 10);
+      ctx.fillStyle = 'rgba(10,12,16,0.8)'; ctx.fillRect(gx + 2, gy + 3, 3, 4);
+    }
+    // tabliczka "PRYWATNE" i gaśnica na zapleczu
+    ctx.fillStyle = '#c9483b'; ctx.fillRect(1194, 196, 8, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(1195, 199, 6, 3);
+    // plakat przy drzwiach
+    ctx.save(); ctx.globalAlpha = 0.5;
+    drawImg('green', 462, 690, 46, 24);
+    ctx.restore();
+    // napis EXIT nad wyjściem
+    ctx.fillStyle = 'rgba(10,14,20,0.9)'; ctx.fillRect(662, 700, 36, 12);
+    ctx.fillStyle = 'rgba(56,224,138,0.95)'; ctx.font = '700 8px Archivo, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('EXIT', 680, 706);
+  }
+
+  // ---------- DETALE: BLATY I DROBNICE ----------
+  function drawCounterDetail() {
+    // ręczniki na półce przy myjni
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#d9d2c2' : '#c9c2b2';
+      roundRect(288, 160 + i * 13, 16, 10, 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(288, 168 + i * 13, 16, 2);
+    }
+    // kubki i gazety na stoliku socjalu
+    ctx.fillStyle = 'rgba(240,238,230,0.8)';
+    ctx.beginPath(); ctx.arc(1120, 190, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(1076, 176, 26, 16);
+    ctx.fillStyle = 'rgba(30,34,40,0.6)'; ctx.fillRect(1078, 178, 22, 3);
+    // czajnik: para
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath(); ctx.arc(1084, 172, 5, 0, 7); ctx.fill();
+    // kosmetyki na wózkach
+    for (const [tx, ty] of [[436, 254], [436, 396], [436, 538]]) {
+      ctx.fillStyle = 'rgba(217,173,74,0.8)'; ctx.fillRect(tx + 4, ty + 3, 5, 9);
+      ctx.fillStyle = 'rgba(230,236,242,0.7)'; ctx.fillRect(tx + 12, ty + 4, 3, 11);
+      ctx.fillStyle = 'rgba(140,199,178,0.8)'; ctx.fillRect(tx + 17, ty + 6, 4, 8);
+    }
+    // peleryny wiszące na wieszaku
+    ctx.fillStyle = 'rgba(230,236,244,0.35)'; roundRect(798, 556, 18, 34, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(230,236,244,0.22)'; roundRect(798, 596, 18, 28, 4); ctx.fill();
+    // magazyny na ławce
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = ['rgba(217,173,74,0.5)', 'rgba(140,199,178,0.45)', 'rgba(220,214,200,0.4)'][i];
+      ctx.fillRect(548, 350 + i * 26, 40, 18);
+    }
+    // kasa: paragon i terminal
+    ctx.fillStyle = 'rgba(240,238,228,0.85)'; ctx.fillRect(738, 196, 16, 12);
+    ctx.fillStyle = 'rgba(30,34,40,0.5)'; ctx.fillRect(738, 200, 16, 1.4); ctx.fillRect(738, 203, 16, 1.4);
+  }
+
+
+  // ---------- ŚWIATŁA I ATMOSFERA ----------
+  const glowCache = {};
+  function makeGlow(r, g, b) {
+    const key = r + '_' + g + '_' + b;
+    if (glowCache[key]) return glowCache[key];
+    const c = document.createElement('canvas');
+    c.width = c.height = 192;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(96, 96, 3, 96, 96, 95);
+    gr.addColorStop(0, `rgba(${r},${g},${b},1)`);
+    gr.addColorStop(0.3, `rgba(${r},${g},${b},0.42)`);
+    gr.addColorStop(0.65, `rgba(${r},${g},${b},0.13)`);
+    gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    x.fillStyle = gr; x.fillRect(0, 0, 192, 192);
+    glowCache[key] = c;
+    return c;
+  }
+  const WARM = [255, 196, 120], GREENL = [56, 224, 138], CYANL = [130, 195, 255], TELL = [150, 190, 235];
+
+  function drawLights() {
+    const t = S.time || 0;
+    const flick = 0.82 + Math.sin(t * 7.3) * 0.06 + Math.sin(t * 19) * 0.04;
+    const lights = [
+      [340, 279, 128, WARM, 0.34], [340, 421, 128, WARM, 0.34], [340, 563, 128, WARM, 0.34],
+      [404, 132, 112, WARM, 0.26], [686, 206, 150, WARM, 0.34],
+      [700, 100, 132, GREENL, 0.26 * flick],
+      [1026, 320, 96, TELL, 0.20 + Math.sin(t * 3.1) * 0.05],
+      [905, 120, 74, [210, 230, 240], 0.2], [1100, 130, 82, WARM, 0.2],
+      [882, 468, 92, WARM, 0.2],
+      [556, 760, 250, WARM, 0.26],
+      [1240, 1022, 130, CYANL, 0.14],
+      [300, 1024, 150, WARM, 0.10], [1000, 1024, 150, WARM, 0.10],
+    ];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [lx, ly, r, col, a] of lights) {
+      const g = makeGlow(col[0], col[1], col[2]);
+      ctx.globalAlpha = a;
+      ctx.drawImage(g, lx - r, ly - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawBarberPole(x, y) {
+    // klasyczny słupek: korpus i wirujące pasy
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 1, y + 26, 12, 4);
+    ctx.fillStyle = '#12161b'; roundRect(x, y, 10, 30, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(x + 1.5, y + 3, 7, 24, 2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); roundRect(x + 1.5, y + 3, 7, 24, 2); ctx.clip();
+    const off = ((S.time || 0) * 26) % 16;
+    for (let i = -2; i < 6; i++) {
+      const yy = y + 2 + i * 8 + off * 0.5;
+      ctx.fillStyle = 'rgba(201,72,59,0.95)';
+      ctx.beginPath(); ctx.moveTo(x + 1.5, yy); ctx.lineTo(x + 8.5, yy - 4); ctx.lineTo(x + 8.5, yy + 1); ctx.lineTo(x + 1.5, yy + 5); ctx.fill();
+      ctx.fillStyle = 'rgba(30,70,120,0.9)';
+      ctx.beginPath(); ctx.moveTo(x + 1.5, yy + 5); ctx.lineTo(x + 8.5, yy + 1); ctx.lineTo(x + 8.5, yy + 6); ctx.lineTo(x + 1.5, yy + 10); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(217,173,74,0.9)'; ctx.fillRect(x - 1, y - 2, 12, 3);
+    ctx.fillStyle = 'rgba(217,173,74,0.9)'; ctx.fillRect(x - 1, y + 29, 12, 3);
+    ctx.fillStyle = 'rgba(255,214,150,0.10)';
+    ctx.beginPath(); ctx.arc(x + 5, y + 15, 20, 0, 7); ctx.fill();
+  }
+
+  function drawBarberPoles() {
+    drawBarberPole(384, 200);
+    drawBarberPole(384, 342);
+    drawBarberPole(384, 484);
+  }
+
+  // ---------- DESZCZ ----------
+  const rain = [];
+  function initRain() {
+    for (let i = 0; i < 150; i++) rain.push({ x: Math.random() * W, y: Math.random() * 400, v: 340 + Math.random() * 240, l: 6 + Math.random() * 9 });
+  }
+  function drawRain(dt) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 714, W, H - 714); ctx.clip();
+    ctx.strokeStyle = 'rgba(170,205,235,0.22)'; ctx.lineWidth = 1.1;
+    for (const d of rain) {
+      d.y += d.v * dt;
+      d.x -= d.v * 0.28 * dt;
+      if (d.y > H + 20 || d.x < -20) { d.y = -20 - Math.random() * 60; d.x = Math.random() * (W + 200); }
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.28, d.y - d.l); ctx.stroke();
+    }
+    // rozbryzgi na chodniku i jezdni
+    for (let i = 0; i < 26; i++) {
+      const t = (S.time || 0) * 2 + i;
+      const x = (i * 137 + Math.sin(t) * 30) % W;
+      const y = 720 + ((i * 79) % 240);
+      const a = (Math.sin(t * 3 + i) + 1) * 0.5;
+      ctx.strokeStyle = `rgba(190,220,245,${0.10 * a})`;
+      ctx.beginPath(); ctx.ellipse(x, y, 3 + a * 4, 1.2 + a * 1.6, 0, 0, 7); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- RUCH ULICZNY ----------
+  const traffic = [];
+  function initTraffic() {
+    traffic.push({ x: -260, y: 852, dir: 1, sp: 190, col: '#7a231c' });
+    traffic.push({ x: W + 240, y: 944, dir: -1, sp: 160, col: '#1f3350' });
+  }
+  function updateTraffic(dt) {
+    for (const c of traffic) {
+      c.x += c.dir * c.sp * dt;
+      if (c.dir > 0 && c.x > W + 320) { c.x = -320; c.y = Math.random() < 0.5 ? 852 : 944; }
+      if (c.dir < 0 && c.x < -320) { c.x = W + 320; c.y = Math.random() < 0.5 ? 880 : 940; }
+    }
+  }
+  function drawTraffic() {
+    for (const c of traffic) {
+      const w = 150, h = 66;
+      // poświata reflektorów
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = makeGlow(255, 236, 190);
+      ctx.globalAlpha = 0.30;
+      const hx = c.dir > 0 ? c.x + w : c.x;
+      ctx.drawImage(g, hx - 90 + c.dir * 60, c.y + h / 2 - 60, 180, 120);
+      ctx.restore();
+      // cień
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      roundRect(c.x + 4, c.y + 8, w, h - 4, 14); ctx.fill();
+      // karoseria
+      const bg = ctx.createLinearGradient(0, c.y, 0, c.y + h);
+      bg.addColorStop(0, c.col); bg.addColorStop(0.55, c.col); bg.addColorStop(1, 'rgba(0,0,0,0.4)');
+      ctx.fillStyle = bg; roundRect(c.x, c.y, w, h - 2, 13); ctx.fill();
+      // dach i szyby
+      ctx.fillStyle = 'rgba(24,34,44,0.92)'; roundRect(c.x + 40, c.y + 8, 66, h - 18, 8); ctx.fill();
+      ctx.fillStyle = 'rgba(120,165,200,0.35)'; roundRect(c.x + 44, c.y + 11, 58, h - 24, 6); ctx.fill();
+      // reflektory i stop
+      ctx.fillStyle = 'rgba(255,244,206,0.95)';
+      roundRect(c.dir > 0 ? c.x + w - 14 : c.x + 2, c.y + 6, 12, 9, 3); ctx.fill();
+      roundRect(c.dir > 0 ? c.x + w - 14 : c.x + 2, c.y + h - 16, 12, 9, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(220,70,50,0.95)';
+      roundRect(c.dir > 0 ? c.x + 2 : c.x + w - 14, c.y + 6, 12, 9, 3); ctx.fill();
+      roundRect(c.dir > 0 ? c.x + 2 : c.x + w - 14, c.y + h - 16, 12, 9, 3); ctx.fill();
+      // koła
+      ctx.fillStyle = '#0a0d11';
+      for (const ox of [26, w - 52]) {
+        roundRect(c.x + ox, c.y - 4, 30, 8, 4); ctx.fill();
+        roundRect(c.x + ox, c.y + h - 6, 30, 8, 4); ctx.fill();
+      }
+      // odblask na mokrej jezdni
+      ctx.fillStyle = 'rgba(255,220,160,0.06)';
+      ctx.beginPath(); ctx.ellipse(c.x + w / 2, c.y + h + 12, w * 0.45, 14, 0, 0, 7); ctx.fill();
+    }
   }
 
   function drawFurn(f) {
@@ -1625,89 +2037,162 @@
   }
 
   function drawCharacter(e, opts = {}) {
-    const s = opts.scale || 1;
-    const bob = Math.sin(e.walk || 0) * 1.2;
-    ctx.save();
-    ctx.translate(e.x, e.y + bob);
-    // cień
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath(); ctx.ellipse(0, 8 * s, 9 * s, 4.5 * s, 0, 0, 7); ctx.fill();
-    // nogi
-    ctx.fillStyle = '#1b2029';
-    ctx.fillRect(-5 * s, 2 * s, 4 * s, 7 * s);
-    ctx.fillRect(1 * s, 2 * s, 4 * s, 7 * s);
-    // tors
-    ctx.fillStyle = e.coat || '#2b3646';
-    roundRect(-7 * s, -6 * s, 14 * s, 12 * s, 4 * s); ctx.fill();
-    // fartuch barbera
-    if (e.role === 'barber') {
-      ctx.fillStyle = e.apron || 'rgba(240,240,235,0.85)';
-      roundRect(-5.4 * s, -5 * s, 10.8 * s, 11.4 * s, 2 * s); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      roundRect(-4.6 * s, -4.4 * s, 9.2 * s, 4 * s, 2 * s); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(-0.9 * s, -5 * s, 1.8 * s, 11.4 * s);
-      // szelki
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(-3.4 * s, -6.4 * s, 1.2 * s, 2.2 * s);
-      ctx.fillRect(2.2 * s, -6.4 * s, 1.2 * s, 2.2 * s);
-      // przypinka z logo
-      ctx.fillStyle = 'rgba(217,173,74,0.95)';
-      ctx.beginPath(); ctx.arc(3.6 * s, -3.2 * s, 1.2 * s, 0, 7); ctx.fill();
-    }
-    if (e.role === 'angry') {
-      // biały fartuch i zaciśnięte ręce
-      ctx.fillStyle = 'rgba(232,228,216,0.92)';
-      roundRect(-5 * s, -5 * s, 10 * s, 10.4 * s, 2 * s); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-0.8 * s, -5 * s, 1.6 * s, 10.4 * s);
-      ctx.fillStyle = 'rgba(201,72,59,0.85)';
-      ctx.fillRect(-2.6 * s, -3.4 * s, 5.2 * s, 2.2 * s);
-    }
-    // rękawy i dłonie
-    ctx.fillStyle = e.coat || '#2b3646';
-    roundRect(-9.4 * s, -5.2 * s, 2.9 * s, 9.2 * s, 1.2 * s); ctx.fill();
-    roundRect(6.5 * s, -5.2 * s, 2.9 * s, 9.2 * s, 1.2 * s); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(-9.4 * s, -2.6 * s, 2.9 * s, 0.9 * s);
-    ctx.fillRect(6.5 * s, -2.6 * s, 2.9 * s, 0.9 * s);
-    ctx.fillStyle = C.skin[e.skin || 0];
-    ctx.beginPath(); ctx.arc(-8 * s, 4.6 * s, 2.1 * s, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(8 * s, 4.6 * s, 2.1 * s, 0, 7); ctx.fill();
-    // głowa
+    const s = (opts.scale || 1) * 1.22;
+    const wal = e.walk || 0;
+    const moving = Math.abs(wal - (e._wal || wal)) >= 0 || true;
+    e._wal = wal;
+    const swing = Math.sin(wal) * 1.9;
+    const bob = Math.abs(Math.sin(wal)) * 0.9;
+    const coat = e.coat || '#2b3646';
     const skin = C.skin[e.skin || 0];
-    ctx.fillStyle = skin;
-    ctx.beginPath(); ctx.arc(0, -11 * s, 5.4 * s, 0, 7); ctx.fill();
-    // włosy / czapka
-    ctx.fillStyle = e.hat ? '#1d1a17' : (e.hair || '#241c15');
-    ctx.beginPath(); ctx.arc(0, -13 * s, 5.2 * s, Math.PI, 0); ctx.fill();
-    if (e.hat) { ctx.fillRect(-7 * s, -16 * s, 14 * s, 2.4 * s); }
-    if (e.beard) {
-      ctx.fillStyle = e.hair || '#241c15';
-      ctx.beginPath(); ctx.arc(0, -9.2 * s, 4.5 * s, 0.2, Math.PI - 0.2); ctx.fill();
+    const hair = e.hat ? '#1d1a17' : (e.hair || '#241c15');
+    const seated = !!opts.seated;
+    ctx.save();
+    ctx.translate(e.x, e.y + (seated ? 0 : bob));
+    if (e.face !== undefined && Math.abs(Math.cos(e.face || 0)) > 0.75) ctx.scale(Math.cos(e.face) > 0 ? 1 : -1, 1);
+
+    // cień kontaktowy
+    const shgrad = ctx.createRadialGradient(0, 9 * s, 1, 0, 9 * s, 13 * s);
+    shgrad.addColorStop(0, 'rgba(0,0,0,0.55)');
+    shgrad.addColorStop(0.6, 'rgba(0,0,0,0.22)');
+    shgrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shgrad;
+    ctx.beginPath(); ctx.ellipse(0, 9 * s, 13 * s, 5.6 * s, 0, 0, 7); ctx.fill();
+
+    // nogi i buty (chodzenie)
+    if (!seated) {
+      for (const side of [-1, 1]) {
+        const sw = swing * side;
+        ctx.save();
+        ctx.translate(side * 3.6 * s, 2 * s);
+        ctx.rotate(sw * 0.045);
+        ctx.fillStyle = '#1b2029';
+        roundRect(-2.2 * s, 0, 4.4 * s, 8.4 * s, 1.6 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        roundRect(-2.2 * s, 0, 1.3 * s, 8.4 * s, 0.6 * s); ctx.fill();
+        // but
+        ctx.fillStyle = '#0d1015';
+        roundRect(-2.6 * s, 7.4 * s, 5.8 * s, 3.2 * s, 1.6 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(-2.2 * s, 7.8 * s, 2 * s, 0.8 * s);
+        ctx.restore();
+      }
     }
-    if (e.glasses) {
-      ctx.strokeStyle = 'rgba(226,236,246,0.9)'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.moveTo(-4.4 * s, -11.6 * s); ctx.lineTo(4.4 * s, -11.6 * s); ctx.stroke();
-      ctx.fillStyle = 'rgba(226,236,246,0.85)';
-      ctx.fillRect(-3.6 * s, -12.4 * s, 2.2 * s, 1.6 * s); ctx.fillRect(1.4 * s, -12.4 * s, 2.2 * s, 1.6 * s);
-    }
+
+    // tors: marynarka/koszula z cieniowaniem
+    const g = ctx.createLinearGradient(-8 * s, -7 * s, 8 * s, 6 * s);
+    g.addColorStop(0, 'rgba(255,255,255,0.16)');
+    g.addColorStop(0.28, coat);
+    g.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = coat;
+    roundRect(-7.4 * s, -6.4 * s, 14.8 * s, 12.6 * s, 4.4 * s); ctx.fill();
+    ctx.fillStyle = g;
+    roundRect(-7.4 * s, -6.4 * s, 14.8 * s, 12.6 * s, 4.4 * s); ctx.fill();
+    // zamek / guziki
+    ctx.strokeStyle = 'rgba(0,0,0,0.34)'; ctx.lineWidth = 1 * s;
+    ctx.beginPath(); ctx.moveTo(0, -4.6 * s); ctx.lineTo(0, 5.4 * s); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-1.4 * s, (-2.2 + i * 2.4) * s, 0.7 * s, 0, 7); ctx.fill(); }
+    // pasek
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    roundRect(-7.2 * s, 2.6 * s, 14.4 * s, 2.2 * s, 1 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(217,173,74,0.5)';
+    ctx.fillRect(-1.2 * s, 2.6 * s, 2.4 * s, 2.2 * s);
+
+    // fartuch / rola
     if (e.role === 'barber') {
-      // nożyczki w dłoni
-      ctx.strokeStyle = 'rgba(226,236,246,0.85)'; ctx.lineWidth = 1.1 * s;
-      ctx.beginPath(); ctx.moveTo(9.2 * s, 2 * s); ctx.lineTo(14.6 * s, 6.4 * s); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(9.2 * s, 6.4 * s); ctx.lineTo(14.6 * s, 2 * s); ctx.stroke();
-      ctx.fillStyle = 'rgba(217,173,74,0.9)';
-      ctx.beginPath(); ctx.arc(9 * s, 2 * s, 1.2 * s, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.arc(9 * s, 6.4 * s, 1.2 * s, 0, 7); ctx.fill();
-      // kołnierz koszuli
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.beginPath(); ctx.moveTo(-3.4 * s, -6.6 * s); ctx.lineTo(0, -4.6 * s); ctx.lineTo(3.4 * s, -6.6 * s); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = e.apron || 'rgba(240,240,235,0.88)';
+      roundRect(-5.8 * s, -5 * s, 11.6 * s, 11.8 * s, 2.2 * s); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      roundRect(-5 * s, -4.4 * s, 10 * s, 4 * s, 2 * s); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(-1 * s, -5 * s, 2 * s, 11.8 * s);
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(-3.6 * s, -6.6 * s, 1.2 * s, 2.2 * s);
+      ctx.fillRect(2.4 * s, -6.6 * s, 1.2 * s, 2.2 * s);
+      ctx.fillStyle = 'rgba(217,173,74,0.95)';
+      ctx.beginPath(); ctx.arc(3.8 * s, -3.2 * s, 1.2 * s, 0, 7); ctx.fill();
+      // kieszeń na grzebienie
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 0.9 * s;
+      roundRect(-5.4 * s, 0.4 * s, 2.6 * s, 3.2 * s, 0.8 * s); ctx.stroke();
     }
     if (e.role === 'angry') {
-      // brwi i para nad głową
+      ctx.fillStyle = 'rgba(232,228,216,0.92)';
+      roundRect(-5.4 * s, -5 * s, 10.8 * s, 10.8 * s, 2.2 * s); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-0.9 * s, -5 * s, 1.8 * s, 10.8 * s);
+      ctx.fillStyle = 'rgba(201,72,59,0.85)';
+      ctx.fillRect(-2.8 * s, -3.4 * s, 5.6 * s, 2.2 * s);
+    }
+
+    // ramiona z rękawami i dłońmi
+    for (const side of [-1, 1]) {
+      const sw = -swing * side * 0.9;
+      ctx.save();
+      ctx.translate(side * 7.2 * s, -3.4 * s);
+      ctx.rotate(sw * 0.05);
+      ctx.fillStyle = coat;
+      roundRect(side < 0 ? -2.9 * s : -0.2 * s, -1.6 * s, 3.1 * s, 9.6 * s, 1.4 * s); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      roundRect(side < 0 ? -2.9 * s : -0.2 * s, -1.6 * s, 1.2 * s, 9.6 * s, 0.6 * s); ctx.fill();
+      // mankiet
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(side < 0 ? -2.9 * s : -0.2 * s, 6.4 * s, 3.1 * s, 1.2 * s);
+      // dłoń
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(side * 1.3 * s, 8.4 * s, 2.1 * s, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+
+    // szyja i głowa
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(-2.2 * s, -8.4 * s, 4.4 * s, 2.6 * s);
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(0, -11.6 * s, 5.9 * s, 0, 7); ctx.fill();
+    // uszy
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.beginPath(); ctx.arc(-5.6 * s, -11.4 * s, 1.5 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(5.6 * s, -11.4 * s, 1.5 * s, 0, 7); ctx.fill();
+    // cień policzka
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    ctx.beginPath(); ctx.arc(1.6 * s, -10 * s, 2.6 * s, 0, 7); ctx.fill();
+    // włosy
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(0, -13.2 * s, 5.8 * s, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
+    ctx.beginPath(); ctx.arc(-4.2 * s, -12 * s, 2 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.2 * s, -12 * s, 2 * s, 0, 7); ctx.fill();
+    if (e.hat) { ctx.fillStyle = '#1d1a17'; ctx.fillRect(-7.4 * s, -16.4 * s, 14.8 * s, 2.6 * s); }
+    if (e.beard) {
+      ctx.fillStyle = hair;
+      ctx.beginPath(); ctx.arc(0, -9.4 * s, 4.8 * s, 0.15, Math.PI - 0.15); ctx.fill();
+    }
+    // oczy
+    ctx.fillStyle = 'rgba(20,24,30,0.85)';
+    ctx.beginPath(); ctx.arc(-2.1 * s, -11.9 * s, 0.85 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(2.1 * s, -11.9 * s, 0.85 * s, 0, 7); ctx.fill();
+    // nos
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.beginPath(); ctx.arc(0, -10.4 * s, 1.2 * s, 0, 7); ctx.fill();
+    if (e.glasses) {
+      ctx.strokeStyle = 'rgba(226,236,246,0.85)'; ctx.lineWidth = 1 * s;
+      ctx.beginPath(); ctx.moveTo(-4.8 * s, -11.9 * s); ctx.lineTo(4.8 * s, -11.9 * s); ctx.stroke();
+      roundRect(-4.6 * s, -13.2 * s, 3.3 * s, 2.6 * s, 1 * s); ctx.stroke();
+      roundRect(1.3 * s, -13.2 * s, 3.3 * s, 2.6 * s, 1 * s); ctx.stroke();
+    }
+    if (e.role === 'barber') {
+      ctx.strokeStyle = 'rgba(226,236,246,0.85)'; ctx.lineWidth = 1.1 * s; ctx.lineCap = 'round';
+      const tw = Math.sin((S.time || 0) * 6) * 0.8;
+      ctx.beginPath(); ctx.moveTo(9.4 * s, 2 * s); ctx.lineTo(15 * s, 6.4 * s + tw); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(9.4 * s, 6.4 * s); ctx.lineTo(15 * s, 2 * s + tw); ctx.stroke();
+      ctx.fillStyle = 'rgba(217,173,74,0.9)';
+      ctx.beginPath(); ctx.arc(9.2 * s, 2 * s, 1.2 * s, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(9.2 * s, 6.4 * s, 1.2 * s, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.moveTo(-3.6 * s, -6.8 * s); ctx.lineTo(0, -4.6 * s); ctx.lineTo(3.6 * s, -6.8 * s); ctx.closePath(); ctx.fill();
+    }
+    if (e.role === 'angry') {
       ctx.strokeStyle = '#c9483b'; ctx.lineWidth = 1.3 * s;
-      ctx.beginPath(); ctx.moveTo(-4.2 * s, -13.2 * s); ctx.lineTo(-1.4 * s, -11.9 * s); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(4.2 * s, -13.2 * s); ctx.lineTo(1.4 * s, -11.9 * s); ctx.stroke();
-      ctx.strokeStyle = 'rgba(201,72,59,0.6)'; ctx.lineWidth = 1.1 * s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-4.4 * s, -13.6 * s); ctx.lineTo(-1.4 * s, -12.2 * s); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4.4 * s, -13.6 * s); ctx.lineTo(1.4 * s, -12.2 * s); ctx.stroke();
+      ctx.strokeStyle = 'rgba(201,72,59,0.55)'; ctx.lineWidth = 1.1 * s; ctx.lineCap = 'round';
       for (let i = 0; i < 3; i++) {
         const ax = (-4 + i * 4) * s + Math.sin((S.time || 0) * 7 + i) * 1.3 * s;
         ctx.beginPath();
@@ -1723,9 +2208,8 @@
       ctx.fillStyle = '#221a12'; ctx.fillRect(18 * s, -3 * s, 2 * s, 2 * s);
     }
     if (opts.player) {
-      // podświetlenie gracza
-      ctx.strokeStyle = 'rgba(56,224,138,0.55)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.ellipse(0, 8 * s, 11 * s, 5.6 * s, 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(56,224,138,0.5)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 9 * s, 12 * s, 6 * s, 0, 0, 7); ctx.stroke();
     }
     ctx.restore();
   }
@@ -1796,6 +2280,59 @@
     ctx.restore();
   }
 
+
+  // ---------- NAKŁADKA: noc, ziarno, linie, winieta ----------
+  let postCanvas = null, postKey = '';
+  function ensurePost(bx0, by0, bw, bh) {
+    const key = Math.round(bx0) + ':' + Math.round(by0) + ':' + Math.round(bw) + ':' + Math.round(bh) + ':' + Math.round(viewW) + ':' + Math.round(viewH);
+    if (postCanvas && key === postKey) return postCanvas;
+    postKey = key;
+    if (!postCanvas) postCanvas = document.createElement('canvas');
+    const c = postCanvas;
+    c.width = Math.max(1, Math.round(viewW)); c.height = Math.max(1, Math.round(viewH));
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    // zimna noc na zewnątrz budynku
+    const ng = x.createLinearGradient(0, Math.max(0, by0), 0, Math.max(1, c.height));
+    ng.addColorStop(0, 'rgba(12,22,42,0.30)');
+    ng.addColorStop(0.55, 'rgba(10,18,36,0.38)');
+    ng.addColorStop(1, 'rgba(6,12,28,0.52)');
+    x.fillStyle = ng;
+    x.beginPath();
+    x.rect(-8, -8, c.width + 16, c.height + 16);
+    x.rect(bx0, by0, bw, bh);
+    x.fill('evenodd');
+    // ciepłe, lekko przygaszone wnętrze
+    const ig = x.createRadialGradient(bx0 + bw * 0.5, by0 + bh * 0.32, bh * 0.12, bx0 + bw * 0.5, by0 + bh * 0.52, bh * 0.95);
+    ig.addColorStop(0, 'rgba(255,176,96,0.06)');
+    ig.addColorStop(0.65, 'rgba(52,34,22,0.10)');
+    ig.addColorStop(1, 'rgba(10,10,12,0.24)');
+    x.fillStyle = ig;
+    x.fillRect(bx0 - 2, by0 - 2, bw + 4, bh + 4);
+    // ziarno
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+    const gx = gc.getContext('2d');
+    const id = gx.createImageData(128, 128);
+    for (let i = 0; i < id.data.length; i += 4) {
+      const v = 110 + Math.random() * 90;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+      id.data[i + 3] = 26;
+    }
+    gx.putImageData(id, 0, 0);
+    x.fillStyle = x.createPattern(gc, 'repeat');
+    x.fillRect(0, 0, c.width, c.height);
+    // linie poziome
+    x.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let y = 0; y < c.height; y += 3) x.fillRect(0, y, c.width, 1);
+    // winieta
+    const vg = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.32, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.65, 'rgba(2,4,8,0.18)');
+    vg.addColorStop(1, 'rgba(2,4,8,0.55)');
+    x.fillStyle = vg; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
   function render(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
@@ -1807,14 +2344,15 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
 
-    drawWorld();
+    if (bgDirty || !bgCanvas) bakeWorld();
+    ctx.drawImage(bgCanvas, 0, 0);
 
     // sortowanie po y
     const ents = [{ e: player, player: true }, ...npcs.map((n) => ({ e: n })), ...hazards.map((h) => ({ h }))];
     ents.sort((a, b) => (a.e ? a.e.y : a.h.y) - (b.e ? b.e.y : b.h.y));
     for (const it of ents) {
       if (it.h) drawHazard(it.h);
-      else drawCharacter(it.e, { player: it.player, scale: it.e.small ? 0.82 : 1 });
+      else drawCharacter(it.e, { player: it.player, scale: it.e.small ? 0.86 : 1, seated: it.player && S.step === 'chair' });
     }
 
     // cząstki
@@ -1824,6 +2362,17 @@
       ctx.fillRect(p.x, p.y, 3, 3);
     }
     ctx.globalAlpha = 1;
+
+    // para i kurz
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of motes) {
+      const k = m.life / m.max;
+      ctx.globalAlpha = k * 0.75;
+      ctx.fillStyle = m.c;
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r * (1.5 - k * 0.5), 0, 7); ctx.fill();
+    }
+    ctx.restore();
 
     // nazwy nad postaciami
     ctx.font = '700 9px Archivo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -1836,7 +2385,14 @@
       ctx.fillStyle = n.role === 'barber' ? C.trim : n.role === 'angry' ? '#e0836f' : 'rgba(220,226,238,0.85)';
       ctx.fillText(n.name, n.x, n.y - 22);
     }
+    drawRain(dt);
     ctx.restore();
+
+    // jedna nakładka: noc, ziarno, linie, winieta
+    const bx0 = (BUILD.x - cam.x) * cam.zoom + viewW / 2;
+    const by0 = (BUILD.y - cam.y) * cam.zoom + viewH / 2;
+    const bw = BUILD.w * cam.zoom, bh = BUILD.h * cam.zoom;
+    ctx.drawImage(ensurePost(bx0, by0, bw, bh), 0, 0, viewW, viewH);
 
     // nakładki ekranowe
     for (const n of npcs) if (!n.outside) drawBubble(n);
@@ -1949,6 +2505,8 @@
     cam.x = player.x; cam.y = player.y;
     $('stars').innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
     updateHUD();
+  initRain();
+  initTraffic();
     requestAnimationFrame(frame);
 
     // hooki do testów
