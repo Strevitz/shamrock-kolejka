@@ -969,6 +969,7 @@
 
   // ---------- WARIANTY PODŁÓG (klawisz F) ----------
   const FLOOR_PRESETS = [
+    { id: 'real',     name: 'Jak w lokalu: ruda szachownica i beton' },
     { id: 'projekt',  name: 'Jak w projekcie: deski + szachownica' },
     { id: 'oak',      name: 'Jasne deski dębowe' },
     { id: 'walnut',   name: 'Ciemne deski orzechowe' },
@@ -980,13 +981,13 @@
   ];
   let FLOOR_PRESET = 0;
   try {
-    const saved = parseInt(localStorage.getItem('shamrock.floor'), 10);
+    const saved = parseInt(localStorage.getItem('shamrock.floor2'), 10);
     if (saved >= 0 && saved < FLOOR_PRESETS.length) FLOOR_PRESET = saved;
   } catch (e) {}
 
   function setFloorPreset(n) {
     FLOOR_PRESET = ((n % FLOOR_PRESETS.length) + FLOOR_PRESETS.length) % FLOOR_PRESETS.length;
-    try { localStorage.setItem('shamrock.floor', String(FLOOR_PRESET)); } catch (e) {}
+    try { localStorage.setItem('shamrock.floor2', String(FLOOR_PRESET)); } catch (e) {}
     bgDirty = true;
     if (typeof toast === 'function') toast('Podłoga: ' + FLOOR_PRESETS[FLOOR_PRESET].name);
     return FLOOR_PRESETS[FLOOR_PRESET];
@@ -1028,11 +1029,13 @@
     }
   }
 
-  function tileFloor(x, y, w, h, t, a, b, seam, jitter) {
+  function tileFloor(x, y, w, h, t, a, b, seam, jitter, ax0, ay0) {
+    const ox = ax0 === undefined ? x : ax0, oy = ay0 === undefined ? y : ay0;
+    const py0 = oy + Math.floor((y - oy) / t) * t, px0 = ox + Math.floor((x - ox) / t) * t;
     ctx.fillStyle = a; ctx.fillRect(x, y, w, h);
-    for (let py = y; py < y + h; py += t) {
-      for (let px = x; px < x + w; px += t) {
-        const k = ((((px / t) | 0) + ((py / t) | 0)) % 2) ? b : a;
+    for (let py = py0; py < y + h; py += t) {
+      for (let px = px0; px < x + w; px += t) {
+        const k = (((Math.round((px - ox) / t) + Math.round((py - oy) / t)) % 2) + 2) % 2 ? b : a;
         ctx.fillStyle = k;
         ctx.fillRect(px + 0.5, py + 0.5, t - 1, t - 1);
         if (jitter) {
@@ -1043,8 +1046,8 @@
     }
     if (seam) {
       ctx.strokeStyle = seam; ctx.lineWidth = 1;
-      for (let py = y; py < y + h; py += t) { ctx.beginPath(); ctx.moveTo(x, py + 0.5); ctx.lineTo(x + w, py + 0.5); ctx.stroke(); }
-      for (let px = x; px < x + w; px += t) { ctx.beginPath(); ctx.moveTo(px + 0.5, y); ctx.lineTo(px + 0.5, y + h); ctx.stroke(); }
+      for (let py = py0; py < y + h; py += t) { ctx.beginPath(); ctx.moveTo(x, py + 0.5); ctx.lineTo(x + w, py + 0.5); ctx.stroke(); }
+      for (let px = px0; px < x + w; px += t) { ctx.beginPath(); ctx.moveTo(px + 0.5, y); ctx.lineTo(px + 0.5, y + h); ctx.stroke(); }
     }
   }
 
@@ -1070,7 +1073,26 @@
     const preset = FLOOR_PRESETS[FLOOR_PRESET].id;
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    if (preset === 'oak') {
+    if (preset === 'real') {
+      if (floor === 'check' || floor === 'grey') {
+        // beżowo-ruda szachownica w recepcji i sali po prawej
+        tileFloor(x, y, w, h, 44, '#d6c7a8', '#8d5a38', 'rgba(58,40,26,0.5)', 0.08, BUILD.x + 24, BUILD.y + 24);
+        let g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.26)'); g.addColorStop(0.45, 'rgba(0,0,0,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.2)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      } else if (floor === 'wood') {
+        // sala z fotelami: jednolity szary beton
+        concreteFloor(x, y, w, h, '#a29d94', 0);
+        let g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.2)'); g.addColorStop(0.5, 'rgba(0,0,0,0.03)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      } else {
+        tileFloor(x, y, w, h, 26, '#b4ab9d', '#aea595', null, 0);
+        let g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, 'rgba(0,0,0,0.4)'); g.addColorStop(1, 'rgba(0,0,0,0.12)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      }
+    } else if (preset === 'oak') {
       plankFloor(x, y, w, h, '#b7a992', ['#c3b69f', '#b0a28b', '#bdaf98', '#a99b85'], 'rgba(96,86,70,0.45)', 24, 148, 'h', 'rgba(255,248,232,0.10)');
       let g = ctx.createLinearGradient(x, y, x, y + h);
       g.addColorStop(0, 'rgba(0,0,0,0.20)'); g.addColorStop(0.45, 'rgba(0,0,0,0.02)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
